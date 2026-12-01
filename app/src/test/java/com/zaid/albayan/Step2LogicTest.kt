@@ -40,4 +40,29 @@ class Step2LogicTest {
         assertFalse(UpdateChecker.isNewer(info, 2))
         assertFalse(UpdateChecker.isNewer(info, 3))
     }
+    // --- Prompt 01: basmala stripping and ayah markers ---
+    @Test fun basmalaStrippedForNormalSurah() {
+        val raw = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الٓر ۚ تِلْكَ آيَاتُ الْكِتَابِ"
+        assertEquals("الٓر ۚ تِلْكَ آيَاتُ الْكِتَابِ", com.zaid.albayan.data.QuranText.cleanAyahText(10, 1, raw))
+    }
+    @Test fun basmalaKeptForFatihah() {
+        val raw = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
+        assertEquals(raw, com.zaid.albayan.data.QuranText.cleanAyahText(1, 1, raw))
+    }
+    @Test fun noBasmalaForTawbah() {
+        val raw = "بَرَاءَةٌ مِنَ اللَّهِ وَرَسُولِهِ"
+        assertEquals(raw, com.zaid.albayan.data.QuranText.cleanAyahText(9, 1, raw))
+    }
+    @Test fun basmalaVariantsStripped() {
+        val raw = "بسم الله الرحمن الرحيم الٓمٓ"
+        assertEquals("الٓمٓ", com.zaid.albayan.data.QuranText.cleanAyahText(2, 1, raw))
+    }
+    @Test fun nonFirstAyahUntouched() {
+        val raw = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ نص"
+        assertEquals(raw, com.zaid.albayan.data.QuranText.cleanAyahText(2, 5, raw))
+    }
+    @Test fun ayahMarkerArabicDigits() {
+        assertEquals("﴿١﴾", com.zaid.albayan.data.QuranText.ayahMarker(1))
+        assertEquals("﴿٢٨٦﴾", com.zaid.albayan.data.QuranText.ayahMarker(286))
+    }
 }

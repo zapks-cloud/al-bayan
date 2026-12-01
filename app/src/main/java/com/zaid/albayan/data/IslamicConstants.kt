@@ -17,7 +17,16 @@ object IslamicConstants {
         CalcMethodOption(3, "رابطة العالم الإسلامي", "أوروبا والشرق الأقصى"),
         CalcMethodOption(5, "الهيئة المصرية العامة للمساحة", "مصر وأفريقيا والشام"),
         CalcMethodOption(2, "الجمعية الإسلامية لأمريكا الشمالية (ISNA)", "أمريكا الشمالية"),
-        CalcMethodOption(1, "جامعة العلوم الإسلامية بكراتشي", "باكستان وجنوب آسيا")
+        CalcMethodOption(1, "جامعة العلوم الإسلامية بكراتشي", "باكستان وجنوب آسيا"),
+        CalcMethodOption(21, "وزارة الأوقاف والشؤون الإسلامية - المغرب", "المغرب"),
+        CalcMethodOption(19, "وزارة الشؤون الدينية والأوقاف - الجزائر", "الجزائر"),
+        CalcMethodOption(18, "الشؤون الدينية - تونس", "تونس"),
+        CalcMethodOption(12, "الاتحاد الإسلامي بفرنسا", "فرنسا"),
+        CalcMethodOption(13, "رئاسة الشؤون الدينية - تركيا", "تركيا"),
+        CalcMethodOption(16, "إدارة الشؤون الإسلامية - دبي", "دبي"),
+        CalcMethodOption(9, "الكويت", "الكويت"),
+        CalcMethodOption(10, "قطر", "قطر"),
+        CalcMethodOption(15, "لجنة رؤية الهلال العالمية", "مناطق خطوط العرض العالية")
     )
 
     val SURAHS: List<SurahMetadata> = listOf(

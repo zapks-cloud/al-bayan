@@ -27,7 +27,8 @@ data class UserSettingsState(
     val notificationsEnabled: Boolean = true,
     val tasbihCount: Int = 0,
     val tasbihTarget: Int = 33,
-    val readingStyle: String = "text"
+    val readingStyle: String = "text",
+    val hijriAdjustment: Int = 0
 )
 
 class AlBayanRepository(
@@ -42,6 +43,7 @@ class AlBayanRepository(
         private val KEY_TASBIH_COUNT = intPreferencesKey("tasbih_count")
         private val KEY_TASBIH_TARGET = intPreferencesKey("tasbih_target")
         private val KEY_READING_STYLE = stringPreferencesKey("quran_reading_style")
+        private val KEY_HIJRI_ADJUST = intPreferencesKey("hijri_adjustment_days")
     }
 
     val settingsFlow: Flow<UserSettingsState> = context.dataStore.data.map { prefs ->
@@ -52,7 +54,8 @@ class AlBayanRepository(
             notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: true,
             tasbihCount = prefs[KEY_TASBIH_COUNT] ?: 0,
             tasbihTarget = prefs[KEY_TASBIH_TARGET] ?: 33,
-            readingStyle = prefs[KEY_READING_STYLE] ?: "text"
+            readingStyle = prefs[KEY_READING_STYLE] ?: "text",
+            hijriAdjustment = (prefs[KEY_HIJRI_ADJUST] ?: 0).coerceIn(-2, 2)
         )
     }
 
@@ -68,6 +71,10 @@ class AlBayanRepository(
 
     suspend fun setQuranFontSize(sizeSp: Int) {
         context.dataStore.edit { it[KEY_FONT_SIZE] = sizeSp.coerceIn(18, 48) }
+    }
+
+    suspend fun setHijriAdjustment(days: Int) {
+        context.dataStore.edit { it[KEY_HIJRI_ADJUST] = days.coerceIn(-2, 2) }
     }
 
     suspend fun setReadingStyle(style: String) {

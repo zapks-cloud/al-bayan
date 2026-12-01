@@ -2,6 +2,18 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-01
+### Fixed
+- Quran reader: a failed or slow surah load no longer shows placeholder verses of another surah; loads are cancelled on switch, validated (surah number + ayah count), retried once, and show an Arabic error with a retry button. The basmala is no longer duplicated on ayah 1. Ayah end markers use Arabic-Indic digits.
+- Prayer countdown now uses the selected city's own timezone (Riyadh countdown was wrong from a Morocco device). City presets carry their timezone; Casablanca added. Manual city picks say "تم اختيار {city}" instead of "حسب موقعك". The widget shows the next prayer's time. Loading no longer flashes 00:00:00.
+- "موقعي GPS" button no longer wraps letter by letter; it is a full-width button.
+### Added
+- Calculation methods for Morocco (Habous), Algeria, Tunisia, France, Turkey, Dubai, Kuwait, Qatar and Moonsighting Committee.
+- Manual Hijri date adjustment (-2..+2 days) in Settings.
+- Adhkar "reset all" now asks for confirmation.
+### Changed
+- "الوضع الليلي (Dark Mode)" is now "الوضع الليلي". Notification offset chips scroll instead of breaking. "استماع" button no longer wraps. Reciter count grammar fixed.
+
 ## [1.1.0] - 2026-12-01
 ### Added
 - Opt-in Quran reading style "Page images": the Mushaf reader can show scanned Madinah mushaf pages loaded on demand from the jsDelivr CDN (project: agusibrahim/quran-image, pinned to one commit). Nothing is bundled in the app; with no connection the reader falls back to the text view with a short Arabic notice.

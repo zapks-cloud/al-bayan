@@ -31,6 +31,7 @@ import com.zaid.albayan.service.AudioEngineState
 import com.zaid.albayan.service.AudioPlaybackController
 import com.zaid.albayan.service.QiblaSensorController
 import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -128,6 +129,11 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     private val _readerAyahs = MutableStateFlow<List<AyahItem>>(IslamicConstants.getFallbackSurahAyahs(1))
     val readerAyahs: StateFlow<List<AyahItem>> = _readerAyahs.asStateFlow()
 
+    private val _readerError = MutableStateFlow<String?>(null)
+    val readerError: StateFlow<String?> = _readerError.asStateFlow()
+
+    private var readerJob: Job? = null
+
     private val _isReaderLoading = MutableStateFlow(false)
     val isReaderLoading: StateFlow<Boolean> = _isReaderLoading.asStateFlow()
 
@@ -145,6 +151,9 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
 
     private val _prayerSchedule = MutableStateFlow(PrayerScheduleState())
     val prayerSchedule: StateFlow<PrayerScheduleState> = _prayerSchedule.asStateFlow()
+
+    /** IANA timezone id of the selected location; the device zone for GPS. */
+    private val _locationTzId = MutableStateFlow(java.util.TimeZone.getDefault().id)
 
     private val _statusBannerMessage = MutableStateFlow<String?>(null)
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
@@ -281,10 +290,21 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     fun loadSurahText(surahId: Int) {
         val meta = IslamicConstants.SURAHS.firstOrNull { it.number == surahId } ?: IslamicConstants.SURAHS.first()
         _selectedReaderSurah.value = meta
-        viewModelScope.launch {
+        // Cancel any older load so a slow earlier response can never overwrite a newer surah.
+        readerJob?.cancel()
+        readerJob = viewModelScope.launch {
             _isReaderLoading.value = true
-            val ayahs = remoteDataSource.fetchSurahAyahs(surahId)
-            _readerAyahs.value = ayahs
+            _readerError.value = null
+            if (_readerAyahs.value.size <= 7) _readerAyahs.value = emptyList()
+            val ayahs = remoteDataSource.fetchSurahAyahsStrict(surahId, meta.ayahCount)
+            if (ayahs != null) {
+                _readerAyahs.value = ayahs
+            } else if (surahId in listOf(1, 112, 113, 114)) {
+                _readerAyahs.value = IslamicConstants.getFallbackSurahAyahs(surahId)
+            } else {
+                _readerAyahs.value = emptyList()
+                _readerError.value = "تعذر تحميل السورة. تحقق من الاتصال بالإنترنت."
+            }
             _isReaderLoading.value = false
         }
     }
@@ -438,18 +458,28 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun updateCoordinates(lat: Double, lng: Double, label: String) {
+    fun updateCoordinates(lat: Double, lng: Double, label: String, tzId: String = java.util.TimeZone.getDefault().id, manual: Boolean = true) {
         _userCoordinates.value = lat to lng
+        _locationTzId.value = tzId
         _qiblaBearing.value = QiblaSensorController.calculateQiblaBearing(lat, lng)
-        _prayerSchedule.update { it.copy(locationLabel = label) }
+        val note = if (tzId != java.util.TimeZone.getDefault().id) "بتوقيت $label" else ""
+        _prayerSchedule.update { it.copy(locationLabel = label, timezoneNote = note) }
+        if (manual) _statusBannerMessage.value = "تم اختيار $label"
         refreshPrayerTimings()
+    }
+
+    fun setHijriAdjustment(days: Int) {
+        viewModelScope.launch {
+            repository.setHijriAdjustment(days)
+            refreshPrayerTimings()
+        }
     }
 
     fun refreshPrayerTimings(methodOverride: Int? = null) {
         viewModelScope.launch {
             val (lat, lng) = _userCoordinates.value
             val method = methodOverride ?: userSettings.value.calcMethodId
-            val result = remoteDataSource.fetchPrayerTimings(lat, lng, method)
+            val result = remoteDataSource.fetchPrayerTimings(lat, lng, method, userSettings.value.hijriAdjustment)
             _prayerSchedule.update {
                 it.copy(
                     timings = result.timings,
@@ -458,11 +488,12 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             }
             recalculateNextPrayerCountdown()
             val sched = _prayerSchedule.value
+            val nextEntry = sched.timings.firstOrNull { it.isNext }
             ReminderPrefs.saveTimings(getApplication(), result.timings.map { "${it.key}|${it.nameAr}|${it.time24}" })
             ReminderNotifications.rescheduleAll(getApplication())
             com.zaid.albayan.widget.AlBayanWidgetProvider.syncWidgetData(
                 context = getApplication(),
-                nextPrayerText = "الصلاة القادمة: ${sched.nextPrayerNameAr}",
+                nextPrayerText = "الصلاة القادمة: ${sched.nextPrayerNameAr} ${nextEntry?.time24 ?: ""}",
                 hijriDateText = sched.hijriDateFormatted
             )
         }
@@ -492,12 +523,15 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         var targetMillis = 0L
         var isTomorrow = false
 
+        // Prayer times are wall-clock in the LOCATION's timezone, so compute candidates in that zone.
+        val locationTz = try { java.util.TimeZone.getTimeZone(_locationTzId.value) } catch (_: Exception) { java.util.TimeZone.getDefault() }
+
         for (entry in currentTimings) {
             val parts = entry.time24.split(":")
             val hour = parts.getOrNull(0)?.toIntOrNull() ?: 0
             val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
 
-            val candidate = Calendar.getInstance().apply {
+            val candidate = Calendar.getInstance(locationTz).apply {
                 set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, minute)
                 set(Calendar.SECOND, 0)
@@ -518,7 +552,7 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             val hour = parts.getOrNull(0)?.toIntOrNull() ?: 4
             val minute = parts.getOrNull(1)?.toIntOrNull() ?: 55
 
-            val tomorrowFajr = Calendar.getInstance().apply {
+            val tomorrowFajr = Calendar.getInstance(locationTz).apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, hour)
                 set(Calendar.MINUTE, minute)

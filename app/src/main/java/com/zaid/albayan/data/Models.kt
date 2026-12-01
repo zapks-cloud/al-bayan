@@ -46,10 +46,11 @@ data class PrayerTimeEntry(
 data class PrayerScheduleState(
     val timings: List<PrayerTimeEntry> = emptyList(),
     val nextPrayerNameAr: String = "الفجر",
-    val countdownFormatted: String = "00:00:00",
+    val countdownFormatted: String = "--:--:--",
     val hijriDateFormatted: String = "1448 هـ",
     val locationLabel: String = "مكة المكرمة",
-    val isTomorrowFajr: Boolean = false
+    val isTomorrowFajr: Boolean = false,
+    val timezoneNote: String = ""
 )
 
 enum class AdhkarCategory(val titleAr: String, val iconUrl: String) {

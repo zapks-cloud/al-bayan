@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -110,6 +112,8 @@ private fun triggerHapticPulse(context: Context, strong: Boolean = false) {
     }
 }
 
+private data class CityPreset(val name: String, val lat: Double, val lng: Double, val tz: String)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProductivityScreen(
@@ -131,11 +135,12 @@ fun ProductivityScreen(
     onIncrementTasbih: () -> Unit,
     onResetTasbih: () -> Unit,
     onSetTasbihTarget: (Int) -> Unit,
-    onUpdateCityCoordinates: (Double, Double, String) -> Unit,
+    onUpdateCityCoordinates: (Double, Double, String, String) -> Unit,
     onRequestGpsLocation: () -> Unit,
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var showResetAllDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     DisposableEffect(subTab) {
@@ -261,11 +266,24 @@ fun ProductivityScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Emerald600,
                                     modifier = Modifier
-                                        .clickable { onResetAllAdhkar() }
+                                        .clickable { showResetAllDialog = true }
                                         .testTag("reset_all_adhkar_btn")
                                 )
                             }
                             Spacer(modifier = Modifier.height(8.dp))
+                            if (showResetAllDialog) {
+                                AlertDialog(
+                                    onDismissRequest = { showResetAllDialog = false },
+                                    title = { Text("إعادة ضبط الكل") },
+                                    text = { Text("سيُصفر إنجاز كل الأذكار في هذا القسم. هل أنت متأكد؟") },
+                                    confirmButton = {
+                                        TextButton(onClick = { showResetAllDialog = false; onResetAllAdhkar() }) { Text("نعم، إعادة الضبط") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showResetAllDialog = false }) { Text("إلغاء") }
+                                    }
+                                )
+                            }
                             LinearProgressIndicator(
                                 progress = { overallProgress },
                                 modifier = Modifier
@@ -694,33 +712,35 @@ fun ProductivityScreen(
                                         text = "الموقع الجغرافي لحساب القبلة والمواقيت",
                                         style = MaterialTheme.typography.titleMedium
                                     )
-                                    Button(
-                                        onClick = onRequestGpsLocation,
-                                        colors = ButtonDefaults.buttonColors(containerColor = Emerald600)
-                                    ) {
-                                        Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("موقعي GPS")
-                                    }
+                                }
+                                Button(
+                                    onClick = onRequestGpsLocation,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("موقعي GPS", maxLines = 1, softWrap = false)
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 val presetCities = listOf(
-                                    Triple("مكة المكرمة", 21.4225, 39.8262),
-                                    Triple("المدينة المنورة", 24.4672, 39.6112),
-                                    Triple("الرياض", 24.7136, 46.6753),
-                                    Triple("القاهرة", 30.0444, 31.2357),
-                                    Triple("الرباط", 34.0209, -6.8416),
-                                    Triple("إسطنبول", 41.0082, 28.9784)
+                                    CityPreset("مكة المكرمة", 21.4225, 39.8262, "Asia/Riyadh"),
+                                    CityPreset("المدينة المنورة", 24.4672, 39.6112, "Asia/Riyadh"),
+                                    CityPreset("الرياض", 24.7136, 46.6753, "Asia/Riyadh"),
+                                    CityPreset("القاهرة", 30.0444, 31.2357, "Africa/Cairo"),
+                                    CityPreset("الرباط", 34.0209, -6.8416, "Africa/Casablanca"),
+                                    CityPreset("الدار البيضاء", 33.5731, -7.5898, "Africa/Casablanca"),
+                                    CityPreset("إسطنبول", 41.0082, 28.9784, "Europe/Istanbul")
                                 )
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    presetCities.forEach { (cityName, lat, lng) ->
+                                    presetCities.forEach { city ->
                                         FilterChip(
-                                            selected = prayerSchedule.locationLabel == cityName,
-                                            onClick = { onUpdateCityCoordinates(lat, lng, cityName) },
-                                            label = { Text(cityName) }
+                                            selected = prayerSchedule.locationLabel == city.name,
+                                            onClick = { onUpdateCityCoordinates(city.lat, city.lng, city.name, city.tz) },
+                                            label = { Text(city.name, maxLines = 1) }
                                         )
                                     }
                                 }

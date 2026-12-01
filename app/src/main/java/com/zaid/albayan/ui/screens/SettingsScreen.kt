@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
@@ -74,7 +76,8 @@ fun SettingsScreen(
     notifPrefs: NotifPrefs,
     onNotifPrefsChange: (NotifPrefs) -> Unit,
     onCheckUpdate: () -> Unit,
-    versionName: String
+    versionName: String,
+    onHijriAdjust: (Int) -> Unit = {}
 ) {
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var showPasteJsonDialog by remember { mutableStateOf(false) }
@@ -105,7 +108,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "الوضع الليلي (Dark Mode)",
+                                    text = "الوضع الليلي",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 Text(
@@ -270,7 +273,7 @@ fun SettingsScreen(
                         onNotifPrefsChange(notifPrefs.copy(prayer = it))
                     }
                     if (notifPrefs.prayer && notifPrefs.master) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                             listOf(0, 5, 10, 15, 30).forEach { m ->
                                 NotifChip(
                                     selected = notifPrefs.prayerMinutesBefore == m,
@@ -324,6 +327,31 @@ fun SettingsScreen(
                             text = "طريقة حساب مواقيت الصلاة",
                             style = MaterialTheme.typography.titleMedium
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("تعديل التاريخ الهجري", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "لمواءمة إعلان بلدك (من -2 إلى +2 يوم)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { onHijriAdjust(settings.hijriAdjustment - 1) }, modifier = Modifier.testTag("hijri_minus")) { Text("-") }
+                            Text(
+                                if (settings.hijriAdjustment > 0) "+${settings.hijriAdjustment}" else "${settings.hijriAdjustment}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            TextButton(onClick = { onHijriAdjust(settings.hijriAdjustment + 1) }, modifier = Modifier.testTag("hijri_plus")) { Text("+") }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

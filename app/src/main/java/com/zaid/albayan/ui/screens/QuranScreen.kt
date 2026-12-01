@@ -103,6 +103,8 @@ fun QuranScreen(
     selectedReaderSurah: SurahMetadata,
     readerAyahs: List<AyahItem>,
     isReaderLoading: Boolean,
+    readerError: String? = null,
+    onRetryReader: () -> Unit = {},
     quranFontSizeSp: Int,
     activeTafseerModal: TafseerModalState?,
     currentPlayingSurahId: Int?,
@@ -216,7 +218,7 @@ fun QuranScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "القارئ المختار (${reciters.size} قارئ)",
+                                    text = "القارئ المختار من ${reciters.size} قرّاء",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -543,7 +545,7 @@ fun QuranScreen(
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("استماع", color = Color.White)
+                                Text("استماع", color = Color.White, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -555,6 +557,25 @@ fun QuranScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = Emerald600)
+                    }
+                } else if (readerError != null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = readerError,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onRetryReader,
+                                colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                                modifier = Modifier.testTag("reader_retry_button")
+                            ) { Text("إعادة المحاولة") }
+                        }
                     }
                 } else if (imageMode) {
                     com.zaid.albayan.ui.components.QuranPageImageReader(
@@ -642,7 +663,7 @@ fun QuranScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
 
                                     Text(
-                                        text = "${ayah.text} ﴿${ayah.numberInSurah}﴾",
+                                        text = "${ayah.text} ${com.zaid.albayan.data.QuranText.ayahMarker(ayah.numberInSurah)}",
                                         style = MaterialTheme.typography.bodyLarge.copy(
                                             fontFamily = AmiriFontFamily,
                                             fontSize = quranFontSizeSp.sp,

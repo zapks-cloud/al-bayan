@@ -166,6 +166,7 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
     val selectedReaderSurah by vm.selectedReaderSurah.collectAsStateWithLifecycle()
     val readerAyahs by vm.readerAyahs.collectAsStateWithLifecycle()
     val isReaderLoading by vm.isReaderLoading.collectAsStateWithLifecycle()
+    val readerError by vm.readerError.collectAsStateWithLifecycle()
     val activeTafseerModal by vm.activeTafseerModal.collectAsStateWithLifecycle()
 
     val prayerSchedule by vm.prayerSchedule.collectAsStateWithLifecycle()
@@ -402,6 +403,8 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             selectedReaderSurah = selectedReaderSurah,
                             readerAyahs = readerAyahs,
                             isReaderLoading = isReaderLoading,
+                            readerError = readerError,
+                            onRetryReader = { vm.loadSurahText(selectedReaderSurah.number) },
                             quranFontSizeSp = settings.quranFontSizeSp,
                             activeTafseerModal = activeTafseerModal,
                             currentPlayingSurahId = audioState.currentTrack?.surahId,
@@ -442,8 +445,8 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             onIncrementTasbih = { vm.incrementTasbih() },
                             onResetTasbih = { vm.resetTasbih() },
                             onSetTasbihTarget = { vm.setTasbihTarget(it) },
-                            onUpdateCityCoordinates = { lat, lng, city ->
-                                vm.updateCoordinates(lat, lng, city)
+                            onUpdateCityCoordinates = { lat, lng, city, tz ->
+                                vm.updateCoordinates(lat, lng, city, tz)
                             },
                             onRequestGpsLocation = {
                                 locationPermissionLauncher.launch(
@@ -492,6 +495,7 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             notifPrefs = vm.notifPrefs.collectAsStateWithLifecycle().value,
                             onNotifPrefsChange = { vm.setNotifPrefs(it) },
                             onCheckUpdate = { vm.checkForUpdate(manual = true) },
+                            onHijriAdjust = { vm.setHijriAdjustment(it) },
                             versionName = try {
                                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
                             } catch (_: Exception) { "" }

@@ -1,6 +1,8 @@
 package com.zaid.albayan.data.remote
 
 import com.zaid.albayan.data.AyahItem
+import com.zaid.albayan.data.QuranText
+import kotlinx.coroutines.delay
 import com.zaid.albayan.data.IslamicConstants
 import com.zaid.albayan.data.PrayerTimeEntry
 import com.zaid.albayan.data.ReciterItem
@@ -61,34 +63,54 @@ class IslamicRemoteDataSource {
         }
     }
 
-    suspend fun fetchSurahAyahs(surahId: Int): List<AyahItem> = withContext(Dispatchers.IO) {
-        try {
-            val req = Request.Builder()
-                .url("https://api.alquran.cloud/v1/surah/$surahId")
-                .build()
-            client.newCall(req).execute().use { response ->
-                if (!response.isSuccessful) return@withContext IslamicConstants.getFallbackSurahAyahs(surahId)
-                val body = response.body?.string() ?: return@withContext IslamicConstants.getFallbackSurahAyahs(surahId)
-                val root = JSONObject(body)
-                val data = root.optJSONObject("data") ?: return@withContext IslamicConstants.getFallbackSurahAyahs(surahId)
-                val ayahsArr = data.optJSONArray("ayahs") ?: return@withContext IslamicConstants.getFallbackSurahAyahs(surahId)
-                val result = mutableListOf<AyahItem>()
-                for (i in 0 until ayahsArr.length()) {
-                    val item = ayahsArr.getJSONObject(i)
-                    result.add(
-                        AyahItem(
-                            numberInSurah = item.optInt("numberInSurah", i + 1),
-                            globalNumber = item.optInt("number", i + 1),
-                            text = item.optString("text", ""),
-                            page = item.optInt("page", 0)
-                        )
+    private fun fetchSurahOnce(surahId: Int, expectedCount: Int): List<AyahItem>? {
+        val req = Request.Builder()
+            .url("https://api.alquran.cloud/v1/surah/$surahId")
+            .build()
+        client.newCall(req).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body?.string() ?: return null
+            val root = JSONObject(body)
+            val data = root.optJSONObject("data") ?: return null
+            if (data.optInt("number", surahId) != surahId) return null
+            val ayahsArr = data.optJSONArray("ayahs") ?: return null
+            if (ayahsArr.length() != expectedCount) return null
+            val result = mutableListOf<AyahItem>()
+            for (i in 0 until ayahsArr.length()) {
+                val item = ayahsArr.getJSONObject(i)
+                val n = item.optInt("numberInSurah", i + 1)
+                result.add(
+                    AyahItem(
+                        numberInSurah = n,
+                        globalNumber = item.optInt("number", i + 1),
+                        text = QuranText.cleanAyahText(surahId, n, item.optString("text", "")),
+                        page = item.optInt("page", 0)
                     )
-                }
-                if (result.isEmpty()) IslamicConstants.getFallbackSurahAyahs(surahId) else result
+                )
             }
-        } catch (e: Exception) {
-            IslamicConstants.getFallbackSurahAyahs(surahId)
+            return result
         }
+    }
+
+    /**
+     * The surah's ayahs, or null when the network failed or the answer did not match the requested
+     * surah (never silently shows another surah's text). Two attempts with a short backoff.
+     */
+    suspend fun fetchSurahAyahsStrict(surahId: Int, expectedCount: Int): List<AyahItem>? = withContext(Dispatchers.IO) {
+        repeat(2) { attempt ->
+            try {
+                fetchSurahOnce(surahId, expectedCount)?.let { return@withContext it }
+            } catch (_: Exception) {
+            }
+            if (attempt == 0) delay(400)
+        }
+        null
+    }
+
+    /** Legacy caller kept for other flows; prefers strict data and only falls back for the bundled surahs. */
+    suspend fun fetchSurahAyahs(surahId: Int): List<AyahItem> {
+        val expected = IslamicConstants.SURAHS.firstOrNull { it.number == surahId }?.ayahCount ?: Int.MAX_VALUE
+        return fetchSurahAyahsStrict(surahId, expected) ?: IslamicConstants.getFallbackSurahAyahs(surahId)
     }
 
     suspend fun fetchAyahTafseer(surahId: Int, ayahNumber: Int): String = withContext(Dispatchers.IO) {
@@ -117,7 +139,7 @@ class IslamicRemoteDataSource {
         val hijriDate: String
     )
 
-    suspend fun fetchPrayerTimings(lat: Double, lng: Double, method: Int): PrayerApiResult = withContext(Dispatchers.IO) {
+    suspend fun fetchPrayerTimings(lat: Double, lng: Double, method: Int, hijriOffsetDays: Int = 0): PrayerApiResult = withContext(Dispatchers.IO) {
         try {
             val req = Request.Builder()
                 .url("https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lng&method=$method")
@@ -147,7 +169,29 @@ class IslamicRemoteDataSource {
                     val raw = timingsObj.optString(k, "05:00").substringBefore(" ").trim()
                     PrayerTimeEntry(key = k, nameAr = ar, time24 = raw)
                 }
-                PrayerApiResult(timings = list, hijriDate = hijriFormatted)
+                var hijri = hijriFormatted
+                if (hijriOffsetDays != 0) {
+                    // Re-ask for the date shifted by the user's adjustment and use its Hijri date only.
+                    try {
+                        val fmt = java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.US)
+                        val cal = java.util.Calendar.getInstance()
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, hijriOffsetDays)
+                        val req2 = Request.Builder()
+                            .url("https://api.aladhan.com/v1/timings/${fmt.format(cal.time)}?latitude=$lat&longitude=$lng&method=$method")
+                            .build()
+                        client.newCall(req2).execute().use { r2 ->
+                            if (r2.isSuccessful) {
+                                val h = JSONObject(r2.body?.string() ?: "").optJSONObject("data")
+                                    ?.optJSONObject("date")?.optJSONObject("hijri")
+                                if (h != null) {
+                                    hijri = "${h.optString("day")} ${h.optJSONObject("month")?.optString("ar")} ${h.optString("year")} هـ"
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                PrayerApiResult(timings = list, hijriDate = hijri)
             }
         } catch (e: Exception) {
             defaultPrayerResult()
