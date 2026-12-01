@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Al-Bayan</string>
+    <string name="app_title_ar">البيان</string>
+    <string name="app_subtitle_ar">رفيقك الإسلامي اليومي المتكامل</string>
+    <string name="nav_dashboard">الرئيسية</string>
+    <string name="nav_quran">القرآن الكريم</string>
+    <string name="nav_productivity">الأذكار والقبلة</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="greeting_morning">صباح الخير والبركة</string>
+    <string name="greeting_evening">مساء السكينة والطمأنينة</string>
+    <string name="greeting_subtitle">ألا بذكر الله تطمئن القلوب</string>
+    <string name="next_prayer_label">الصلاة القادمة</string>
+    <string name="prayer_times_title">مواقيت الصلاة اليوم</string>
+    <string name="daily_hadith_title">حديث اليوم</string>
+    <string name="recent_activity_title">النشاط الأخير</string>
+    <string name="bookmarks_title">الآيات المحفوظة</string>
+    <string name="favorite_surahs_title">السور المفضلة</string>
+    <string name="mode_audio">الاستماع للتلاوة</string>
+    <string name="mode_reader">قراءة المصحف والتفسير</string>
+    <string name="search_reciter_hint">ابحث عن قارئ أو سورة...</string>
+    <string name="tafseer_title">التفسير الميسر</string>
+    <string name="adhkar_tab">الأذكار</string>
+    <string name="tasbih_tab">المسبحة</string>
+    <string name="qibla_tab">اتجاه القبلة</string>
+    <string name="settings_dark_mode">الوضع الليلي</string>
+    <string name="settings_notifications">تنبيهات الأذان والأذكار</string>
+    <string name="settings_font_size">حجم خط المصحف الشريف</string>
+    <string name="settings_calc_method">طريقة حساب مواقيت الصلاة</string>
+    <string name="settings_export_json">تصدير نسخة احتياطية (JSON)</string>
+    <string name="settings_import_json">استعادة البيانات من ملف (JSON)</string>
+    <string name="settings_factory_reset">إعادة ضبط المصنع</string>
+</resources>
