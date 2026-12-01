@@ -97,7 +97,7 @@
 | **Quran Reciters & Audio Streams** | MP3Quran API v3 | `https://www.mp3quran.net/api/v3/reciters?language=ar` |
 | **Quranic Surah Text (Uthmani)** | AlQuran Cloud API | `https://api.alquran.cloud/v1/surah/{id}` |
 | **Verse Tafseer (Al-Muyassar)** | AlQuran Cloud API | `https://api.alquran.cloud/v1/ayah/{id}:{ayah}/editions/ar.muyassar` |
-| **Prayer Times & Hijri Calendar** | AlAdhan API v1 | `https://api.aladhan.com/v1/timings?latitude={lat}&longitude={lng}&method={id}` |
+| **Prayer Times & Hijri Calendar** | AlAdhan API v1 | `https://api.aladhan.com/v1/timings/{DD-MM-YYYY}?latitude={lat}&longitude={lng}&method={id}&timezonestring={IANA-zone}` |
 | **App update check** | This repository | `https://raw.githubusercontent.com/zapks-cloud/al-bayan/main/update.json` |
 | **Quran Page Images (opt-in)** | [agusibrahim/quran-image](https://github.com/agusibrahim/quran-image) via jsDelivr CDN | `https://cdn.jsdelivr.net/gh/agusibrahim/quran-image@df1ca93/md/{001..604}.png` (+ `map.json`) |
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
@@ -50,8 +52,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zaid.albayan.data.CountryEntry
 import com.zaid.albayan.data.IslamicConstants
 import com.zaid.albayan.data.QuranPageImages
+import com.zaid.albayan.data.WorldLocations
 import com.zaid.albayan.notify.NotifPrefs
 import androidx.compose.material3.FilterChip as NotifChip
 import com.zaid.albayan.data.repository.UserSettingsState
@@ -77,11 +81,16 @@ fun SettingsScreen(
     onNotifPrefsChange: (NotifPrefs) -> Unit,
     onCheckUpdate: () -> Unit,
     versionName: String,
-    onHijriAdjust: (Int) -> Unit = {}
+    onHijriAdjust: (Int) -> Unit = {},
+    onHijriRolloverChange: (String) -> Unit = {},
+    locationLabel: String = "",
+    onRequestPreciseGps: () -> Unit = {},
+    onCityPicked: (Double, Double, String, String) -> Unit = { _, _, _, _ -> }
 ) {
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var showPasteJsonDialog by remember { mutableStateOf(false) }
     var pastedJsonText by remember { mutableStateOf("") }
+    var showLocationDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -312,6 +321,47 @@ fun SettingsScreen(
             }
         }
 
+        // 3d. Location: precise GPS + country -> city picker
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null, tint = Emerald600)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("الموقع", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Text(
+                        "الموقع الحالي: $locationLabel",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        "تُحسب المواقيت والعدّ التنازلي والتاريخ الهجري كلها بتوقيت الموقع المختار.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = onRequestPreciseGps,
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                        modifier = Modifier.fillMaxWidth().testTag("gps_precise_button")
+                    ) {
+                        Icon(Icons.Default.LocationOn, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("تحديد موقعي بدقة (GPS)")
+                    }
+                    OutlinedButton(
+                        onClick = { showLocationDialog = true },
+                        modifier = Modifier.fillMaxWidth().testTag("pick_city_button")
+                    ) {
+                        Text("اختيار الدولة ثم المدينة")
+                    }
+                }
+            }
+        }
+
         // 4. Prayer Calculation Method Selection
         item {
             Card(
@@ -352,6 +402,37 @@ fun SettingsScreen(
                             )
                             TextButton(onClick = { onHijriAdjust(settings.hijriAdjustment + 1) }, modifier = Modifier.testTag("hijri_plus")) { Text("+") }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("بداية اليوم الهجري", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "متى يتغيّر التاريخ الهجري المعروض",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.hijriRollover == "midnight",
+                            onClick = { onHijriRolloverChange("midnight") },
+                            label = { Text("عند منتصف الليل") },
+                            modifier = Modifier.testTag("rollover_midnight")
+                        )
+                        FilterChip(
+                            selected = settings.hijriRollover == "maghrib",
+                            onClick = { onHijriRolloverChange("maghrib") },
+                            label = { Text("عند المغرب") },
+                            modifier = Modifier.testTag("rollover_maghrib")
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -445,6 +526,70 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showLocationDialog) {
+        var stepCountry by remember { mutableStateOf<CountryEntry?>(null) }
+        var locationQuery by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showLocationDialog = false },
+            title = {
+                Text(if (stepCountry == null) "اختر الدولة" else "اختر المدينة — ${stepCountry?.nameAr ?: ""}")
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = locationQuery,
+                        onValueChange = { locationQuery = it },
+                        placeholder = { Text("بحث...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("location_search_field")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyColumn(modifier = Modifier.height(320.dp)) {
+                        val country = stepCountry
+                        if (country == null) {
+                            items(WorldLocations.searchCountries(locationQuery), key = { it.nameAr }) { c ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { stepCountry = c; locationQuery = "" }
+                                        .padding(vertical = 12.dp)
+                                        .testTag("country_row"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(c.nameAr, style = MaterialTheme.typography.bodyLarge)
+                                }
+                            }
+                        } else {
+                            items(WorldLocations.searchCities(country, locationQuery), key = { it.nameAr }) { city ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onCityPicked(city.lat, city.lng, "${city.nameAr}، ${country.nameAr}", city.tzId)
+                                            showLocationDialog = false
+                                        }
+                                        .padding(vertical = 12.dp)
+                                        .testTag("city_row"),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(city.nameAr, style = MaterialTheme.typography.bodyLarge)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (stepCountry != null) {
+                    TextButton(onClick = { stepCountry = null; locationQuery = "" }) { Text("رجوع للدول") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLocationDialog = false }) { Text("إلغاء") }
+            }
+        )
     }
 
     if (showPasteJsonDialog) {

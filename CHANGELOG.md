@@ -2,6 +2,24 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-01
+### Fixed
+- Countdown root fix: the default location (Makkah) kept the DEVICE timezone, so a device on Morocco time counted down to Makkah's Fajr as a raw wall-clock difference (06:08:53 instead of ~4:09). All countdown math now runs in the location's timezone (extracted to a unit-tested `PrayerMath`), and the chosen location (label, coordinates, timezone) is persisted across launches.
+- Hijri date and countdown now share one timezone basis: the "today" asked from AlAdhan is the location's civil day, not the device's. Prayer reminder alarms also fire at the prayer's absolute instant in the location zone.
+- Shortcut icons: Zakat no longer shows the Tasbih hand icon and Tasbih/Qibla no longer share one card. Four cards with the right icon each: Adhkar, Tasbih (hand), Qibla (compass), Zakat (calculator), in a 2x2 grid with equal heights.
+- "Recent activity" no longer shows a cut-off static card: it shows the real last reading position ("سورة X • الآية N") with a "تابع القراءة" button that opens the reader at that ayah, plus up to 3 recent activities as full-width rows.
+### Added
+- Settings → Location: high-accuracy GPS fix (getCurrentLocation + reverse-geocoded city/country label) and an offline country → city picker covering 40+ countries, each with its IANA timezone.
+- Hijri day rollover option (at Maghrib / at midnight) next to the existing ±day adjustment.
+- The countdown's logo circle is now a progress ring between the previous and the next prayer.
+- Prayer row states: past prayers are dimmed with a ✓, the current prayer is marked «الآن», the next prayer is filled, and tomorrow's Fajr is marked «غداً».
+- "ورد اليوم المقترح" card suggesting a daily surah.
+- Hadith of the day: number, grade (درجة), and a copy button next to share.
+- The top greeting now changes with the time of day (morning / midday / evening / night) with a fitting dhikr or ayah.
+- Location and Hijri settings are included in JSON backup/restore.
+### Changed
+- Saved-ayahs empty state is shorter with an «افتح المصحف» button; non-empty shows the last 3.
+
 ## [1.2.1] - 2026-12-01
 ### Fixed
 - Update check: the raw.githubusercontent.com CDN can serve a cached update.json for up to 5 minutes after a release; the app now cache-busts the manifest URL so a fresh release is seen immediately.

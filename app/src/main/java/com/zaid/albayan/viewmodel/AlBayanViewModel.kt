@@ -16,6 +16,7 @@ import com.zaid.albayan.notify.ReminderPrefs
 import com.zaid.albayan.update.ApkDownloader
 import com.zaid.albayan.update.UpdateChecker
 import com.zaid.albayan.update.UpdateInfo
+import com.zaid.albayan.data.PrayerMath
 import com.zaid.albayan.data.PrayerTimeEntry
 import com.zaid.albayan.data.ProductivitySubTab
 import com.zaid.albayan.data.QuranSubMode
@@ -38,11 +39,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Calendar
 import java.util.Locale
 
 data class TafseerModalState(
@@ -153,8 +154,37 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     private val _prayerSchedule = MutableStateFlow(PrayerScheduleState())
     val prayerSchedule: StateFlow<PrayerScheduleState> = _prayerSchedule.asStateFlow()
 
-    /** IANA timezone id of the selected location; the device zone for GPS. */
-    private val _locationTzId = MutableStateFlow(java.util.TimeZone.getDefault().id)
+    /**
+     * IANA timezone id of the selected location (device zone only for GPS).
+     * Defaults to Asia/Riyadh because the default location is Makkah; mixing the
+     * device zone here was the countdown bug (Morocco wall time vs Makkah Fajr).
+     */
+    private val _locationTzId = MutableStateFlow("Asia/Riyadh")
+
+    /** (surahId, ayahNumber) of the last reading position, persisted. */
+    val lastReadPosition: StateFlow<Pair<Int, Int>?> = repository.lastReadFlow.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        null
+    )
+
+    /** One-shot ayah the reader should scroll to after "تابع القراءة". */
+    private val _pendingScrollAyah = MutableStateFlow<Int?>(null)
+    val pendingScrollAyah: StateFlow<Int?> = _pendingScrollAyah.asStateFlow()
+
+    fun consumePendingScrollAyah() { _pendingScrollAyah.value = null }
+
+    /** Opens the reader at the last recorded reading position. */
+    fun continueReading() {
+        val pos = lastReadPosition.value ?: return
+        val surah = IslamicConstants.SURAHS.firstOrNull { it.number == pos.first } ?: return
+        _quranSubMode.value = QuranSubMode.READER
+        _currentTab.value = AppTab.QURAN
+        if (_selectedReaderSurah.value.number != surah.number) {
+            loadSurahText(surah.number)
+        }
+        _pendingScrollAyah.value = pos.second
+    }
 
     private val _statusBannerMessage = MutableStateFlow<String?>(null)
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
@@ -224,7 +254,17 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         ReminderNotifications.rescheduleAll(application)
         loadReciters()
         loadSurahText(1)
-        refreshPrayerTimings()
+        // Restore the persisted location (label, coordinates, timezone) before the
+        // first timings fetch so countdown, prayer times and Hijri share one zone.
+        viewModelScope.launch {
+            val loc = repository.locationFlow.first()
+            _userCoordinates.value = loc.lat to loc.lng
+            _locationTzId.value = loc.tzId
+            _qiblaBearing.value = QiblaSensorController.calculateQiblaBearing(loc.lat, loc.lng)
+            val note = if (loc.tzId != java.util.TimeZone.getDefault().id) "بتوقيت ${loc.label}" else ""
+            _prayerSchedule.update { it.copy(locationLabel = loc.label, timezoneNote = note) }
+            refreshPrayerTimings()
+        }
         startPrayerCountdownTicker()
     }
 
@@ -310,6 +350,7 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         _currentTab.value = AppTab.QURAN
         loadSurahText(surah.number)
         viewModelScope.launch {
+            repository.setLastRead(surah.number, 1)
             repository.recordActivity(
                 surahId = surah.number,
                 titleAr = "سورة ${surah.nameAr}",
@@ -348,6 +389,7 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             isLoading = true
         )
         viewModelScope.launch {
+            repository.setLastRead(surah.number, ayah.numberInSurah)
             val tafseer = remoteDataSource.fetchAyahTafseer(surah.number, ayah.numberInSurah)
             _activeTafseerModal.update { current ->
                 current?.copy(isLoading = false, tafseerText = tafseer)
@@ -472,21 +514,46 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     fun requestDeviceLocationAndSync() {
         try {
             val client = LocationServices.getFusedLocationProviderClient(getApplication<Application>())
-            client.lastLocation.addOnSuccessListener { location ->
-                if (location != null) {
-                    updateCoordinates(
-                        lat = location.latitude,
-                        lng = location.longitude,
-                        label = String.format(Locale.US, "إحداثياتك (%.2f, %.2f)", location.latitude, location.longitude)
-                    )
-                } else {
-                    refreshPrayerTimings()
+            val cts = com.google.android.gms.tasks.CancellationTokenSource()
+            // High-accuracy fresh fix first; fall back to the cached last location.
+            client.getCurrentLocation(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, cts.token)
+                .addOnSuccessListener { location ->
+                    if (location != null) applyGpsLocation(location.latitude, location.longitude)
+                    else fallbackToLastLocation(client)
                 }
-            }.addOnFailureListener {
-                refreshPrayerTimings()
-            }
+                .addOnFailureListener { fallbackToLastLocation(client) }
         } catch (e: Exception) {
             refreshPrayerTimings()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fallbackToLastLocation(client: com.google.android.gms.location.FusedLocationProviderClient) {
+        client.lastLocation.addOnSuccessListener { location ->
+            if (location != null) applyGpsLocation(location.latitude, location.longitude)
+            else refreshPrayerTimings()
+        }.addOnFailureListener { refreshPrayerTimings() }
+    }
+
+    private fun applyGpsLocation(lat: Double, lng: Double) {
+        val label = reverseGeocode(lat, lng)
+            ?: String.format(Locale.US, "إحداثياتك (%.2f, %.2f)", lat, lng)
+        // GPS means the user is physically there: the device zone IS the location zone.
+        updateCoordinates(lat = lat, lng = lng, label = label, tzId = java.util.TimeZone.getDefault().id)
+    }
+
+    /** Best-effort "المدينة، الدولة" via the system geocoder; null when unavailable. */
+    @Suppress("DEPRECATION")
+    private fun reverseGeocode(lat: Double, lng: Double): String? {
+        return try {
+            val geocoder = android.location.Geocoder(getApplication(), Locale("ar"))
+            val list = geocoder.getFromLocation(lat, lng, 1)
+            val a = list?.firstOrNull() ?: return null
+            val city = a.locality ?: a.subAdminArea ?: a.adminArea ?: return null
+            val country = a.countryName ?: ""
+            if (country.isBlank()) city else "$city، $country"
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -497,6 +564,7 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         val note = if (tzId != java.util.TimeZone.getDefault().id) "بتوقيت $label" else ""
         _prayerSchedule.update { it.copy(locationLabel = label, timezoneNote = note) }
         if (manual) _statusBannerMessage.value = "تم اختيار $label"
+        viewModelScope.launch { repository.setLocation(lat, lng, label, tzId) }
         refreshPrayerTimings()
     }
 
@@ -507,11 +575,25 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setHijriRollover(mode: String) {
+        viewModelScope.launch {
+            repository.setHijriRollover(mode)
+            refreshPrayerTimings()
+        }
+    }
+
     fun refreshPrayerTimings(methodOverride: Int? = null) {
         viewModelScope.launch {
             val (lat, lng) = _userCoordinates.value
             val method = methodOverride ?: userSettings.value.calcMethodId
-            val result = remoteDataSource.fetchPrayerTimings(lat, lng, method, userSettings.value.hijriAdjustment)
+            val result = remoteDataSource.fetchPrayerTimings(
+                lat = lat,
+                lng = lng,
+                method = method,
+                tzId = _locationTzId.value,
+                hijriOffsetDays = userSettings.value.hijriAdjustment,
+                hijriAtMaghrib = userSettings.value.hijriRollover == "maghrib"
+            )
             _prayerSchedule.update {
                 it.copy(
                     timings = result.timings,
@@ -521,7 +603,11 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             recalculateNextPrayerCountdown()
             val sched = _prayerSchedule.value
             val nextEntry = sched.timings.firstOrNull { it.isNext }
-            ReminderPrefs.saveTimings(getApplication(), result.timings.map { "${it.key}|${it.nameAr}|${it.time24}" })
+            ReminderPrefs.saveTimings(
+                getApplication(),
+                result.timings.map { "${it.key}|${it.nameAr}|${it.time24}" },
+                _locationTzId.value
+            )
             ReminderNotifications.rescheduleAll(getApplication())
             com.zaid.albayan.widget.AlBayanWidgetProvider.syncWidgetData(
                 context = getApplication(),
@@ -541,78 +627,43 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * Calculates remaining time until the next prayer and handles the transition
-     * from today's Isha to tomorrow's Fajr seamlessly.
+     * Remaining time until the next prayer, computed by [PrayerMath] entirely in
+     * the location's timezone, plus current/past flags and the progress fraction
+     * for the ring. Handles the Isha -> tomorrow's-Fajr transition.
      */
     private fun recalculateNextPrayerCountdown() {
         val currentTimings = _prayerSchedule.value.timings
         if (currentTimings.isEmpty()) return
 
-        val now = Calendar.getInstance()
-        val nowMillis = now.timeInMillis
+        val result = PrayerMath.compute(
+            time24List = currentTimings.map { it.time24 },
+            nowMillis = System.currentTimeMillis(),
+            tzId = _locationTzId.value
+        ) ?: return
 
-        var upcomingEntry: PrayerTimeEntry? = null
-        var targetMillis = 0L
-        var isTomorrow = false
-
-        // Prayer times are wall-clock in the LOCATION's timezone, so compute candidates in that zone.
-        val locationTz = try { java.util.TimeZone.getTimeZone(_locationTzId.value) } catch (_: Exception) { java.util.TimeZone.getDefault() }
-
-        for (entry in currentTimings) {
-            val parts = entry.time24.split(":")
-            val hour = parts.getOrNull(0)?.toIntOrNull() ?: 0
-            val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
-
-            val candidate = Calendar.getInstance(locationTz).apply {
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, minute)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-
-            if (candidate.timeInMillis > nowMillis) {
-                upcomingEntry = entry
-                targetMillis = candidate.timeInMillis
-                break
-            }
-        }
-
-        if (upcomingEntry == null) {
-            // Past Isha today -> Next prayer is Fajr tomorrow
-            val fajr = currentTimings.first()
-            val parts = fajr.time24.split(":")
-            val hour = parts.getOrNull(0)?.toIntOrNull() ?: 4
-            val minute = parts.getOrNull(1)?.toIntOrNull() ?: 55
-
-            val tomorrowFajr = Calendar.getInstance(locationTz).apply {
-                add(Calendar.DAY_OF_YEAR, 1)
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, minute)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            upcomingEntry = fajr
-            targetMillis = tomorrowFajr.timeInMillis
-            isTomorrow = true
-        }
-
-        val diffMillis = (targetMillis - nowMillis).coerceAtLeast(0L)
-        val totalSeconds = diffMillis / 1000L
+        val totalSeconds = result.remainingMillis / 1000L
         val hours = totalSeconds / 3600L
         val minutes = (totalSeconds % 3600L) / 60L
         val seconds = totalSeconds % 60L
-
         val formattedCountdown = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
-        val updatedTimings = currentTimings.map {
-            it.copy(isNext = it.key == upcomingEntry.key)
+
+        val upcomingEntry = currentTimings[result.nextIndex]
+        val updatedTimings = currentTimings.mapIndexed { i, entry ->
+            entry.copy(
+                isNext = i == result.nextIndex,
+                isCurrent = i == result.currentIndex,
+                isPast = result.pastFlags.getOrElse(i) { false }
+            )
         }
 
         _prayerSchedule.update {
             it.copy(
                 timings = updatedTimings,
-                nextPrayerNameAr = if (isTomorrow) "${upcomingEntry.nameAr} (غداً)" else upcomingEntry.nameAr,
+                nextPrayerNameAr = if (result.isTomorrowFajr) "${upcomingEntry.nameAr} (غداً)" else upcomingEntry.nameAr,
                 countdownFormatted = formattedCountdown,
-                isTomorrowFajr = isTomorrow
+                isTomorrowFajr = result.isTomorrowFajr,
+                progressToNext = result.progressFraction,
+                currentPrayerNameAr = currentTimings.getOrNull(result.currentIndex)?.nameAr ?: ""
             )
         }
     }

@@ -40,7 +40,11 @@ data class PrayerTimeEntry(
     val key: String,
     val nameAr: String,
     val time24: String,
-    val isNext: Boolean = false
+    val isNext: Boolean = false,
+    /** The prayer whose time has most recently started (e.g. Isha at 21:00). */
+    val isCurrent: Boolean = false,
+    /** Its time today has already passed. */
+    val isPast: Boolean = false
 )
 
 data class PrayerScheduleState(
@@ -50,7 +54,10 @@ data class PrayerScheduleState(
     val hijriDateFormatted: String = "1448 هـ",
     val locationLabel: String = "مكة المكرمة",
     val isTomorrowFajr: Boolean = false,
-    val timezoneNote: String = ""
+    val timezoneNote: String = "",
+    /** 0..1 progress from the previous prayer to the next one (for the ring). */
+    val progressToNext: Float = 0f,
+    val currentPrayerNameAr: String = ""
 )
 
 enum class AdhkarCategory(val titleAr: String, val iconUrl: String) {
@@ -71,7 +78,9 @@ data class HadithItem(
     val id: Int,
     val arabicText: String,
     val narrator: String,
-    val source: String
+    val source: String,
+    /** Authentication grade, e.g. "صحيح". */
+    val grade: String = "صحيح"
 )
 
 data class CalcMethodOption(

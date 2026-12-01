@@ -56,9 +56,17 @@ object ReminderPrefs {
             .apply()
     }
 
-    /** Latest prayer times as "key|nameAr|HH:mm" lines, saved whenever the app refreshes them. */
-    fun saveTimings(c: Context, lines: List<String>) {
-        sp(c).edit().putString("timings", lines.joinToString("\n")).apply()
+    /**
+     * Latest prayer times as "key|nameAr|HH:mm" lines plus the IANA timezone they
+     * belong to, saved whenever the app refreshes them. The zone matters: alarms
+     * must fire at the absolute instant of the prayer, not at the same wall-clock
+     * reading on a device set to another zone.
+     */
+    fun saveTimings(c: Context, lines: List<String>, tzId: String = java.util.TimeZone.getDefault().id) {
+        sp(c).edit()
+            .putString("timings", lines.joinToString("\n"))
+            .putString("timings_tz", tzId)
+            .apply()
     }
 
     fun loadTimings(c: Context): List<Triple<String, String, String>> =
@@ -66,6 +74,9 @@ object ReminderPrefs {
             val p = it.split("|")
             if (p.size == 3) Triple(p[0], p[1], p[2]) else null
         }
+
+    fun loadTimingsTz(c: Context): String =
+        sp(c).getString("timings_tz", null) ?: java.util.TimeZone.getDefault().id
 }
 
 object ReminderNotifications {
@@ -130,8 +141,10 @@ object ReminderNotifications {
         return PendingIntent.getBroadcast(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun nextAt(hour: Int, minute: Int, minusMinutes: Int): Long {
-        val cal = Calendar.getInstance().apply {
+    /** Next occurrence of [hour]:[minute] wall time IN THE LOCATION'S zone, minus [minusMinutes]. */
+    private fun nextAt(hour: Int, minute: Int, minusMinutes: Int, tzId: String = java.util.TimeZone.getDefault().id): Long {
+        val tz = try { java.util.TimeZone.getTimeZone(tzId) } catch (_: Exception) { java.util.TimeZone.getDefault() }
+        val cal = Calendar.getInstance(tz).apply {
             set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             add(Calendar.MINUTE, -minusMinutes)
         }
@@ -147,6 +160,7 @@ object ReminderNotifications {
         val on = prefs.master && hasPermission(app)
 
         val timings = ReminderPrefs.loadTimings(app)
+        val timingsTz = ReminderPrefs.loadTimingsTz(app)
         PRAYER_KEYS.forEachIndexed { idx, key ->
             val pi = alarmPending(app, ACTION_PRAYER, 7100 + idx, key)
             am.cancel(pi)
@@ -156,7 +170,7 @@ object ReminderNotifications {
                 val h = hm.getOrNull(0)?.toIntOrNull(); val m = hm.getOrNull(1)?.toIntOrNull()
                 if (h != null && m != null) {
                     val pi2 = alarmPending(app, ACTION_PRAYER, 7100 + idx, key, t.second)
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(h, m, prefs.prayerMinutesBefore), pi2)
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(h, m, prefs.prayerMinutesBefore, timingsTz), pi2)
                 }
             }
         }

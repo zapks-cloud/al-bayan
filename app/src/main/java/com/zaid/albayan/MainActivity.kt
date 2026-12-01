@@ -165,6 +165,8 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
     val activeTafseerModal by vm.activeTafseerModal.collectAsStateWithLifecycle()
 
     val prayerSchedule by vm.prayerSchedule.collectAsStateWithLifecycle()
+    val lastReadPosition by vm.lastReadPosition.collectAsStateWithLifecycle()
+    val pendingScrollAyah by vm.pendingScrollAyah.collectAsStateWithLifecycle()
     val qiblaBearing by vm.qiblaBearing.collectAsStateWithLifecycle()
     val deviceAzimuth by vm.qiblaSensorController.azimuthDegrees.collectAsStateWithLifecycle()
     val hasHardwareCompass by vm.qiblaSensorController.hasHardwareSensor.collectAsStateWithLifecycle()
@@ -355,6 +357,9 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             recentActivities = recentActivities,
                             bookmarks = bookmarks,
                             favoriteHadithIds = favoriteHadithIds,
+                            lastRead = lastReadPosition,
+                            onContinueReading = { vm.continueReading() },
+                            onHadithCopied = { vm.showStatusMessage("تم نسخ الحديث") },
                             onRequestLocationPermission = {
                                 locationPermissionLauncher.launch(
                                     arrayOf(
@@ -416,7 +421,9 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             onToggleBookmark = { surah, ayah -> vm.toggleBookmark(surah, ayah) },
                             onDismissTafseerModal = { vm.dismissTafseerModal() },
                             readingStyle = settings.readingStyle,
-                            onShowMessage = { vm.showStatusMessage(it) }
+                            onShowMessage = { vm.showStatusMessage(it) },
+                            scrollToAyah = pendingScrollAyah,
+                            onScrollHandled = { vm.consumePendingScrollAyah() }
                         )
                     }
 
@@ -491,6 +498,19 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             onNotifPrefsChange = { vm.setNotifPrefs(it) },
                             onCheckUpdate = { vm.checkForUpdate(manual = true) },
                             onHijriAdjust = { vm.setHijriAdjustment(it) },
+                            onHijriRolloverChange = { vm.setHijriRollover(it) },
+                            locationLabel = prayerSchedule.locationLabel,
+                            onRequestPreciseGps = {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            },
+                            onCityPicked = { lat, lng, label, tz ->
+                                vm.updateCoordinates(lat, lng, label, tz)
+                            },
                             versionName = try {
                                 context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
                             } catch (_: Exception) { "" }

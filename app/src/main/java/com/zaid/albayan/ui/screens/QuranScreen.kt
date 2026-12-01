@@ -121,7 +121,9 @@ fun QuranScreen(
     onToggleBookmark: (SurahMetadata, AyahItem) -> Unit,
     onDismissTafseerModal: () -> Unit,
     onShowMessage: (String) -> Unit,
-    readingStyle: String = com.zaid.albayan.data.QuranPageImages.STYLE_TEXT
+    readingStyle: String = com.zaid.albayan.data.QuranPageImages.STYLE_TEXT,
+    scrollToAyah: Int? = null,
+    onScrollHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showReciterDropdown by remember { mutableStateOf(false) }
@@ -588,7 +590,20 @@ fun QuranScreen(
                         }
                     )
                 } else {
+                    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    androidx.compose.runtime.LaunchedEffect(scrollToAyah, readerAyahs) {
+                        val target = scrollToAyah
+                        if (target != null && readerAyahs.isNotEmpty()) {
+                            val idx = readerAyahs.indexOfFirst { it.numberInSurah == target }
+                            if (idx >= 0) {
+                                val headerOffset = if (selectedReaderSurah.number != 1 && selectedReaderSurah.number != 9) 1 else 0
+                                listState.scrollToItem((idx + headerOffset).coerceAtLeast(0))
+                            }
+                            onScrollHandled()
+                        }
+                    }
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("quran_reader_ayah_list"),

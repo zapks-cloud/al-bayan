@@ -17,13 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,9 +53,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,7 @@ import com.zaid.albayan.data.AdhkarCategory
 import com.zaid.albayan.data.AppTab
 import com.zaid.albayan.data.IslamicConstants
 import com.zaid.albayan.data.PrayerScheduleState
+import com.zaid.albayan.data.PrayerTimeEntry
 import com.zaid.albayan.data.ProductivitySubTab
 import com.zaid.albayan.data.local.BookmarkEntity
 import com.zaid.albayan.data.local.RecentActivityEntity
@@ -79,6 +85,9 @@ fun DashboardScreen(
     recentActivities: List<RecentActivityEntity>,
     bookmarks: List<BookmarkEntity>,
     favoriteHadithIds: Set<Int>,
+    lastRead: Pair<Int, Int>?,
+    onContinueReading: () -> Unit,
+    onHadithCopied: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onNavigateToQuranSurah: (Int, Boolean) -> Unit,
     onNavigateToProductivity: (ProductivitySubTab, AdhkarCategory?) -> Unit,
@@ -87,12 +96,29 @@ fun DashboardScreen(
     onNavigateTab: (AppTab) -> Unit
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val isMorning = currentHour in 4..16
-    val greetingTitle = if (isMorning) "صباح الخير والبركة" else "مساء السكينة والطمأنينة"
+    val isMorning = currentHour in 5..16
+
+    // Time-aware greeting: morning / midday / evening / night, each with a fitting line.
+    val (greetingTitle, greetingLine) = when (currentHour) {
+        in 5..11 -> "صباح الخير والبركة" to "«اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا»"
+        in 12..16 -> "طاب يومك بذكر الله" to "﴿ فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ ﴾"
+        in 17..20 -> "مساء السكينة والطمأنينة" to "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾"
+        else -> "ليلة هادئة بذكر الرحمن" to "«بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا»"
+    }
+
     val dailyHadith = remember {
         val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
         IslamicConstants.HADITHS[dayOfYear % IslamicConstants.HADITHS.size]
+    }
+    val dailyHadithNumber = remember {
+        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        (dayOfYear % IslamicConstants.HADITHS.size) + 1
+    }
+    val wirdSurah = remember {
+        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        IslamicConstants.SURAHS[dayOfYear % IslamicConstants.SURAHS.size]
     }
 
     LazyColumn(
@@ -102,7 +128,7 @@ fun DashboardScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Hero Section with Dynamic Greeting & Generated Mosque Artwork
+        // 1. Hero Section with Time-Aware Greeting & Mosque Artwork
         item {
             Card(
                 modifier = Modifier
@@ -184,7 +210,9 @@ fun DashboardScreen(
                                     Text(
                                         text = prayerSchedule.locationLabel,
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = Color.White
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -199,7 +227,7 @@ fun DashboardScreen(
                                 )
                             )
                             Text(
-                                text = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾",
+                                text = greetingLine,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontFamily = AmiriFontFamily,
                                     color = Gold400
@@ -211,7 +239,7 @@ fun DashboardScreen(
             }
         }
 
-        // 2. Next Prayer Countdown & 6-Prayer Grid Card
+        // 2. Next Prayer Countdown, Progress Ring & 6-Prayer Row
         item {
             Card(
                 modifier = Modifier
@@ -254,101 +282,105 @@ fun DashboardScreen(
                             )
                         }
 
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(56.dp)
+                        // Progress ring from the previous prayer to the next one.
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(64.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                AsyncImage(
-                                    model = IslamicConstants.FAVICON_QURAN,
-                                    contentDescription = "أيقونة المواقيت",
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
+                            CircularProgressIndicator(
+                                progress = prayerSchedule.progressToNext,
+                                modifier = Modifier.fillMaxSize(),
+                                color = Emerald600,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeWidth = 6.dp
+                            )
+                            Text(
+                                text = "${(prayerSchedule.progressToNext * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 6 Prayer Times Row
+                    // 6 Prayer Times Row: past (✓), current («الآن»), next (filled), tomorrow's Fajr («غداً»)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         prayerSchedule.timings.forEach { entry ->
-                            val isNext = entry.isNext
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isNext) Emerald600 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = entry.nameAr,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isNext) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = entry.time24,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (isNext) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                            PrayerChip(
+                                entry = entry,
+                                showTomorrow = prayerSchedule.isTomorrowFajr && entry.key == "Fajr",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
             }
         }
 
-        // 3. Quick Action Cards Grid (Adhkar, Tasbih, Zakat)
+        // 3. Quick Action Grid 2x2 (equal heights): Adhkar, Tasbih, Qibla, Zakat
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QuickActionCard(
-                    title = "أذكار اليوم",
-                    subtitle = "الصباح والمساء",
-                    icon = Icons.Default.WbSunny,
-                    accentColor = Emerald600,
-                    onClick = {
-                        onNavigateToProductivity(
-                            ProductivitySubTab.ADHKAR,
-                            if (isMorning) AdhkarCategory.MORNING else AdhkarCategory.EVENING
-                        )
-                    },
-                    modifier = Modifier.weight(1f).testTag("quick_card_adhkar")
-                )
-                QuickActionCard(
-                    title = "المسبحة والقبلة",
-                    subtitle = "تسبيح وبوصلة",
-                    icon = Icons.Default.Explore,
-                    accentColor = Teal600,
-                    onClick = {
-                        onNavigateToProductivity(ProductivitySubTab.TASBIH, null)
-                    },
-                    modifier = Modifier.weight(1f).testTag("quick_card_tasbih_qibla")
-                )
-                QuickActionCard(
-                    title = "حاسبة الزكاة",
-                    subtitle = "حساب النصاب 2.5%",
-                    icon = Icons.Default.TouchApp,
-                    accentColor = Color(0xFFD97706),
-                    onClick = {
-                        onNavigateToProductivity(ProductivitySubTab.ZAKAT, null)
-                    },
-                    modifier = Modifier.weight(1f).testTag("quick_card_zakat")
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickActionCard(
+                        title = "أذكار اليوم",
+                        subtitle = "الصباح والمساء",
+                        icon = Icons.Default.WbSunny,
+                        accentColor = Emerald600,
+                        onClick = {
+                            onNavigateToProductivity(
+                                ProductivitySubTab.ADHKAR,
+                                if (isMorning) AdhkarCategory.MORNING else AdhkarCategory.EVENING
+                            )
+                        },
+                        modifier = Modifier.weight(1f).testTag("quick_card_adhkar")
+                    )
+                    QuickActionCard(
+                        title = "المسبحة",
+                        subtitle = "تسبيح إلكتروني",
+                        icon = Icons.Default.TouchApp,
+                        accentColor = Teal600,
+                        onClick = {
+                            onNavigateToProductivity(ProductivitySubTab.TASBIH, null)
+                        },
+                        modifier = Modifier.weight(1f).testTag("quick_card_tasbih")
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickActionCard(
+                        title = "القبلة",
+                        subtitle = "اتجاه الكعبة",
+                        icon = Icons.Default.Explore,
+                        accentColor = Color(0xFF0E7490),
+                        onClick = {
+                            onNavigateToProductivity(ProductivitySubTab.QIBLA, null)
+                        },
+                        modifier = Modifier.weight(1f).testTag("quick_card_qibla")
+                    )
+                    QuickActionCard(
+                        title = "حاسبة الزكاة",
+                        subtitle = "حساب النصاب 2.5%",
+                        icon = Icons.Default.Calculate,
+                        accentColor = Color(0xFFD97706),
+                        onClick = {
+                            onNavigateToProductivity(ProductivitySubTab.ZAKAT, null)
+                        },
+                        modifier = Modifier.weight(1f).testTag("quick_card_zakat")
+                    )
+                }
             }
         }
 
-        // 4. Daily Hadith Card
+        // 4. Daily Hadith Card (number + grade + copy/share/favorite)
         item {
             val isFav = favoriteHadithIds.contains(dailyHadith.id)
             Card(
@@ -374,21 +406,32 @@ fun DashboardScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "حديث اليوم",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Column {
+                                Text(
+                                    text = "حديث اليوم",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "حديث رقم $dailyHadithNumber من ${IslamicConstants.HADITHS.size} • الدرجة: ${dailyHadith.grade}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         Row {
                             IconButton(
-                                onClick = { onToggleFavoriteHadith(dailyHadith.id) },
-                                modifier = Modifier.testTag("favorite_hadith_button")
+                                onClick = {
+                                    clipboard.setText(
+                                        AnnotatedString("${dailyHadith.arabicText}\n— ${dailyHadith.narrator} (${dailyHadith.source})")
+                                    )
+                                    onHadithCopied()
+                                },
+                                modifier = Modifier.testTag("copy_hadith_button")
                             ) {
                                 Icon(
-                                    imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                    contentDescription = "حفظ الحديث في المفضلة",
-                                    tint = if (isFav) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "نسخ الحديث"
                                 )
                             }
                             IconButton(
@@ -401,11 +444,22 @@ fun DashboardScreen(
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(sendIntent, "مشاركة الحديث"))
-                                }
+                                },
+                                modifier = Modifier.testTag("share_hadith_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Share,
                                     contentDescription = "مشاركة الحديث"
+                                )
+                            }
+                            IconButton(
+                                onClick = { onToggleFavoriteHadith(dailyHadith.id) },
+                                modifier = Modifier.testTag("favorite_hadith_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = "حفظ الحديث في المفضلة",
+                                    tint = if (isFav) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -428,7 +482,7 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Recent Activity Section
+        // 5. Recent Activity: real last-reading position + continue button
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -463,7 +517,48 @@ fun DashboardScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    if (recentActivities.isEmpty()) {
+                    val lastReadSurah = lastRead?.let { (surahId, _) ->
+                        IslamicConstants.SURAHS.firstOrNull { it.number == surahId }
+                    }
+                    if (lastRead != null && lastReadSurah != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                .clickable { onContinueReading() }
+                                .padding(14.dp)
+                                .testTag("continue_reading_card"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "آخر موضع قراءة",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "سورة ${lastReadSurah.nameAr} • الآية ${lastRead.second}",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Emerald600
+                            ) {
+                                Text(
+                                    text = "تابع القراءة",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        if (recentActivities.isNotEmpty()) Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    if (recentActivities.isEmpty() && lastReadSurah == null) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -493,44 +588,40 @@ fun DashboardScreen(
                             )
                         }
                     } else {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(recentActivities, key = { it.id }) { act ->
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                    modifier = Modifier
-                                        .width(190.dp)
-                                        .clickable { onNavigateToQuranSurah(act.surahId, act.isAudio) }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = if (act.isAudio) Icons.Default.PlayCircleFilled else Icons.Default.MenuBook,
-                                            contentDescription = null,
-                                            tint = Emerald600,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column {
-                                            Text(
-                                                text = act.titleAr,
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontFamily = AmiriFontFamily
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = act.subtitleAr,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
+                        recentActivities.take(3).forEach { act ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                    .clickable { onNavigateToQuranSurah(act.surahId, act.isAudio) }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (act.isAudio) Icons.Default.PlayCircleFilled else Icons.Default.MenuBook,
+                                    contentDescription = null,
+                                    tint = Emerald600,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = act.titleAr,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = AmiriFontFamily
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = act.subtitleAr,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -539,7 +630,7 @@ fun DashboardScreen(
             }
         }
 
-        // 6. Bookmarks Preview Section
+        // 6. Bookmarks Preview (short empty state + open-Mushaf button; last 3 otherwise)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -563,13 +654,34 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(10.dp))
 
                     if (bookmarks.isEmpty()) {
-                        Text(
-                            text = "لم تقم بحفظ أي آية بعد. اضغط على أي آية في قارئ المصحف لحفظها أو عرض تفسيرها.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "لا آيات محفوظة بعد",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Emerald600,
+                                modifier = Modifier
+                                    .clickable { onNavigateTab(AppTab.QURAN) }
+                                    .testTag("open_mushaf_button")
+                            ) {
+                                Text(
+                                    text = "افتح المصحف",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                     } else {
-                        bookmarks.take(4).forEach { b ->
+                        bookmarks.take(3).forEach { b ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -608,6 +720,129 @@ fun DashboardScreen(
                 }
             }
         }
+
+        // 7. Wird of the Day (fills the empty space with a suggested daily reading)
+        item {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("wird_card"),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AutoStories,
+                                contentDescription = null,
+                                tint = Emerald600
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "ورد اليوم المقترح",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "سورة ${wirdSurah.nameAr} • ${wirdSurah.ayahCount} آية",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Emerald600,
+                        modifier = Modifier
+                            .clickable { onNavigateToQuranSurah(wirdSurah.number, false) }
+                            .testTag("open_wird_button")
+                    ) {
+                        Text(
+                            text = "افتح السورة",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrayerChip(
+    entry: PrayerTimeEntry,
+    showTomorrow: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val bg = when {
+        entry.isNext -> Emerald600
+        entry.isCurrent -> Gold400.copy(alpha = 0.30f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    }
+    val nameColor = when {
+        entry.isNext -> Color.White
+        entry.isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val timeColor = when {
+        entry.isNext -> Color.White
+        entry.isPast -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = bg
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (entry.isPast && !entry.isNext) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "انقضت",
+                        tint = Emerald600.copy(alpha = 0.8f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                }
+                Text(
+                    text = entry.nameAr,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = nameColor,
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = entry.time24,
+                style = MaterialTheme.typography.labelLarge,
+                color = timeColor
+            )
+            Text(
+                text = when {
+                    showTomorrow -> "غداً"
+                    entry.isCurrent && !entry.isNext -> "الآن"
+                    else -> ""
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (entry.isNext) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                minLines = 1
+            )
+        }
     }
 }
 
@@ -621,7 +856,9 @@ private fun QuickActionCard(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier.clickable { onClick() },
+        modifier = modifier
+            .height(132.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)

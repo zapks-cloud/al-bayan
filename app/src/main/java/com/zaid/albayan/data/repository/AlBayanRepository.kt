@@ -28,7 +28,17 @@ data class UserSettingsState(
     val tasbihCount: Int = 0,
     val tasbihTarget: Int = 33,
     val readingStyle: String = "text",
-    val hijriAdjustment: Int = 0
+    val hijriAdjustment: Int = 0,
+    /** "midnight" (default) or "maghrib": when the displayed Hijri day rolls over. */
+    val hijriRollover: String = "midnight"
+)
+
+/** Persisted location choice; the timezone keeps countdown, prayer times and Hijri date on one basis. */
+data class SavedLocation(
+    val lat: Double = 21.4225,
+    val lng: Double = 39.8262,
+    val label: String = "مكة المكرمة",
+    val tzId: String = "Asia/Riyadh"
 )
 
 class AlBayanRepository(
@@ -44,6 +54,13 @@ class AlBayanRepository(
         private val KEY_TASBIH_TARGET = intPreferencesKey("tasbih_target")
         private val KEY_READING_STYLE = stringPreferencesKey("quran_reading_style")
         private val KEY_HIJRI_ADJUST = intPreferencesKey("hijri_adjustment_days")
+        private val KEY_HIJRI_ROLLOVER = stringPreferencesKey("hijri_rollover")
+        private val KEY_LOC_LAT = stringPreferencesKey("location_lat")
+        private val KEY_LOC_LNG = stringPreferencesKey("location_lng")
+        private val KEY_LOC_LABEL = stringPreferencesKey("location_label")
+        private val KEY_LOC_TZ = stringPreferencesKey("location_tz")
+        private val KEY_LAST_READ_SURAH = intPreferencesKey("last_read_surah")
+        private val KEY_LAST_READ_AYAH = intPreferencesKey("last_read_ayah")
     }
 
     val settingsFlow: Flow<UserSettingsState> = context.dataStore.data.map { prefs ->
@@ -55,8 +72,42 @@ class AlBayanRepository(
             tasbihCount = prefs[KEY_TASBIH_COUNT] ?: 0,
             tasbihTarget = prefs[KEY_TASBIH_TARGET] ?: 33,
             readingStyle = prefs[KEY_READING_STYLE] ?: "text",
-            hijriAdjustment = (prefs[KEY_HIJRI_ADJUST] ?: 0).coerceIn(-2, 2)
+            hijriAdjustment = (prefs[KEY_HIJRI_ADJUST] ?: 0).coerceIn(-2, 2),
+            hijriRollover = if (prefs[KEY_HIJRI_ROLLOVER] == "maghrib") "maghrib" else "midnight"
         )
+    }
+
+    /** Last chosen location; defaults to Makkah (Asia/Riyadh), matching the app's initial label. */
+    val locationFlow: Flow<SavedLocation> = context.dataStore.data.map { prefs ->
+        SavedLocation(
+            lat = prefs[KEY_LOC_LAT]?.toDoubleOrNull() ?: 21.4225,
+            lng = prefs[KEY_LOC_LNG]?.toDoubleOrNull() ?: 39.8262,
+            label = prefs[KEY_LOC_LABEL] ?: "مكة المكرمة",
+            tzId = prefs[KEY_LOC_TZ] ?: "Asia/Riyadh"
+        )
+    }
+
+    suspend fun setLocation(lat: Double, lng: Double, label: String, tzId: String) {
+        context.dataStore.edit {
+            it[KEY_LOC_LAT] = lat.toString()
+            it[KEY_LOC_LNG] = lng.toString()
+            it[KEY_LOC_LABEL] = label
+            it[KEY_LOC_TZ] = tzId
+        }
+    }
+
+    /** (surahId, ayahNumber) of the last position read, or null before any reading. */
+    val lastReadFlow: Flow<Pair<Int, Int>?> = context.dataStore.data.map { prefs ->
+        val s = prefs[KEY_LAST_READ_SURAH]
+        val a = prefs[KEY_LAST_READ_AYAH]
+        if (s != null && a != null) s to a else null
+    }
+
+    suspend fun setLastRead(surahId: Int, ayahNumber: Int) {
+        context.dataStore.edit {
+            it[KEY_LAST_READ_SURAH] = surahId
+            it[KEY_LAST_READ_AYAH] = ayahNumber
+        }
     }
 
     val bookmarksFlow: Flow<List<BookmarkEntity>> = dao.getAllBookmarks()
@@ -75,6 +126,10 @@ class AlBayanRepository(
 
     suspend fun setHijriAdjustment(days: Int) {
         context.dataStore.edit { it[KEY_HIJRI_ADJUST] = days.coerceIn(-2, 2) }
+    }
+
+    suspend fun setHijriRollover(mode: String) {
+        context.dataStore.edit { it[KEY_HIJRI_ROLLOVER] = if (mode == "maghrib") "maghrib" else "midnight" }
     }
 
     suspend fun setReadingStyle(style: String) {
@@ -179,8 +234,18 @@ class AlBayanRepository(
             put("notificationsEnabled", settings.notificationsEnabled)
             put("tasbihCount", settings.tasbihCount)
             put("tasbihTarget", settings.tasbihTarget)
+            put("hijriAdjustment", settings.hijriAdjustment)
+            put("hijriRollover", settings.hijriRollover)
         }
         root.put("settings", settingsObj)
+
+        val loc = locationFlow.first()
+        root.put("location", JSONObject().apply {
+            put("lat", loc.lat)
+            put("lng", loc.lng)
+            put("label", loc.label)
+            put("tzId", loc.tzId)
+        })
 
         val bookmarksArr = JSONArray()
         bookmarks.forEach { b ->
@@ -238,6 +303,18 @@ class AlBayanRepository(
                 updateTasbih(
                     settingsObj.optInt("tasbihCount", 0),
                     settingsObj.optInt("tasbihTarget", 33)
+                )
+                if (settingsObj.has("hijriAdjustment")) setHijriAdjustment(settingsObj.optInt("hijriAdjustment"))
+                if (settingsObj.has("hijriRollover")) setHijriRollover(settingsObj.optString("hijriRollover"))
+            }
+
+            val locObj = root.optJSONObject("location")
+            if (locObj != null) {
+                setLocation(
+                    locObj.optDouble("lat", 21.4225),
+                    locObj.optDouble("lng", 39.8262),
+                    locObj.optString("label", "مكة المكرمة"),
+                    locObj.optString("tzId", "Asia/Riyadh")
                 )
             }
 

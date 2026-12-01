@@ -139,10 +139,27 @@ class IslamicRemoteDataSource {
         val hijriDate: String
     )
 
-    suspend fun fetchPrayerTimings(lat: Double, lng: Double, method: Int, hijriOffsetDays: Int = 0): PrayerApiResult = withContext(Dispatchers.IO) {
+    /**
+     * Prayer times + Hijri date, all on the LOCATION's timezone ([tzId]):
+     * the "today" asked from AlAdhan is the location's civil day (not the device's),
+     * so the countdown and the Hijri date can never drift onto two different zones.
+     * [hijriAtMaghrib] rolls the displayed Hijri day forward once Maghrib has started
+     * at the location; [hijriOffsetDays] is the user's manual adjustment.
+     */
+    suspend fun fetchPrayerTimings(
+        lat: Double,
+        lng: Double,
+        method: Int,
+        tzId: String,
+        hijriOffsetDays: Int = 0,
+        hijriAtMaghrib: Boolean = false
+    ): PrayerApiResult = withContext(Dispatchers.IO) {
+        val tz = try { java.util.TimeZone.getTimeZone(tzId) } catch (_: Exception) { java.util.TimeZone.getDefault() }
+        val fmt = java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.US).apply { timeZone = tz }
+        val locToday = fmt.format(java.util.Date())
         try {
             val req = Request.Builder()
-                .url("https://api.aladhan.com/v1/timings?latitude=$lat&longitude=$lng&method=$method")
+                .url("https://api.aladhan.com/v1/timings/$locToday?latitude=$lat&longitude=$lng&method=$method&timezonestring=" + java.net.URLEncoder.encode(tzId, "UTF-8"))
                 .build()
             client.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) return@withContext defaultPrayerResult()
@@ -169,13 +186,22 @@ class IslamicRemoteDataSource {
                     val raw = timingsObj.optString(k, "05:00").substringBefore(" ").trim()
                     PrayerTimeEntry(key = k, nameAr = ar, time24 = raw)
                 }
+
+                // Has Maghrib already started at the location (location wall clock)?
+                val maghribRaw = timingsObj.optString("Maghrib", "18:00").substringBefore(" ").trim()
+                val mh = maghribRaw.split(":").getOrNull(0)?.toIntOrNull() ?: 18
+                val mm = maghribRaw.split(":").getOrNull(1)?.toIntOrNull() ?: 0
+                val locNow = java.util.Calendar.getInstance(tz)
+                val nowMinutes = locNow.get(java.util.Calendar.HOUR_OF_DAY) * 60 + locNow.get(java.util.Calendar.MINUTE)
+                val afterMaghrib = nowMinutes >= mh * 60 + mm
+
+                val effectiveOffset = hijriOffsetDays + (if (hijriAtMaghrib && afterMaghrib) 1 else 0)
                 var hijri = hijriFormatted
-                if (hijriOffsetDays != 0) {
-                    // Re-ask for the date shifted by the user's adjustment and use its Hijri date only.
+                if (effectiveOffset != 0) {
+                    // Re-ask for the location-zone date shifted by the effective offset and use its Hijri date only.
                     try {
-                        val fmt = java.text.SimpleDateFormat("dd-MM-yyyy", java.util.Locale.US)
-                        val cal = java.util.Calendar.getInstance()
-                        cal.add(java.util.Calendar.DAY_OF_YEAR, hijriOffsetDays)
+                        val cal = java.util.Calendar.getInstance(tz)
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, effectiveOffset)
                         val req2 = Request.Builder()
                             .url("https://api.aladhan.com/v1/timings/${fmt.format(cal.time)}?latitude=$lat&longitude=$lng&method=$method")
                             .build()
