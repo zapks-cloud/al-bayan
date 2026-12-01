@@ -124,7 +124,7 @@
 ```text
 app/src/main/
 ├── AndroidManifest.xml                  # Permissions (Internet, Vibrate, Location) & RTL config
-├── java/com/example/
+├── java/com/zaid/albayan/
 │   ├── MainActivity.kt                  # App entry point, RTL Scaffold, SAF & Permission launchers
 │   ├── data/
 │   │   ├── IslamicConstants.kt          # 114 Surahs metadata, Adhkar, Hadiths & calculation methods
@@ -185,3 +185,9 @@ Al-Bayan follows Google Play's least-privilege permission standards:
 - **`ACCESS_COARSE_LOCATION` & `ACCESS_FINE_LOCATION`** *(Runtime Optional)*: Requested only when the user taps the location sync badge to compute local prayer timings and Qibla bearing. Defaults to Makkah (`21.4225° N, 39.8262° E`) if declined.
 - **`VIBRATE`**: Powers tactile haptic pulses on the digital Tasbih and Adhkar counters.
 - **Zero Storage Permissions**: Backup export and restore use the system Storage Access Framework (`CreateDocument` / `OpenDocument`), requiring no broad file-system permissions.
+
+---
+
+## 📄 License
+
+Released under the [GNU General Public License v3.0](LICENSE). Maintained by ZA ID LH.
