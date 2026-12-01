@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zaid.albayan.data.local.AdhkarProgressEntity
 import com.zaid.albayan.data.local.AlBayanDao
@@ -25,7 +26,8 @@ data class UserSettingsState(
     val calcMethodId: Int = 4,
     val notificationsEnabled: Boolean = true,
     val tasbihCount: Int = 0,
-    val tasbihTarget: Int = 33
+    val tasbihTarget: Int = 33,
+    val readingStyle: String = "text"
 )
 
 class AlBayanRepository(
@@ -39,6 +41,7 @@ class AlBayanRepository(
         private val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         private val KEY_TASBIH_COUNT = intPreferencesKey("tasbih_count")
         private val KEY_TASBIH_TARGET = intPreferencesKey("tasbih_target")
+        private val KEY_READING_STYLE = stringPreferencesKey("quran_reading_style")
     }
 
     val settingsFlow: Flow<UserSettingsState> = context.dataStore.data.map { prefs ->
@@ -48,7 +51,8 @@ class AlBayanRepository(
             calcMethodId = prefs[KEY_CALC_METHOD] ?: 4,
             notificationsEnabled = prefs[KEY_NOTIFICATIONS] ?: true,
             tasbihCount = prefs[KEY_TASBIH_COUNT] ?: 0,
-            tasbihTarget = prefs[KEY_TASBIH_TARGET] ?: 33
+            tasbihTarget = prefs[KEY_TASBIH_TARGET] ?: 33,
+            readingStyle = prefs[KEY_READING_STYLE] ?: "text"
         )
     }
 
@@ -64,6 +68,10 @@ class AlBayanRepository(
 
     suspend fun setQuranFontSize(sizeSp: Int) {
         context.dataStore.edit { it[KEY_FONT_SIZE] = sizeSp.coerceIn(18, 48) }
+    }
+
+    suspend fun setReadingStyle(style: String) {
+        context.dataStore.edit { it[KEY_READING_STYLE] = if (style == "images") "images" else "text" }
     }
 
     suspend fun setCalcMethod(methodId: Int) {

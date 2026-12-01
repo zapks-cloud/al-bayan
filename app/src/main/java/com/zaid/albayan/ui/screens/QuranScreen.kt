@@ -118,12 +118,15 @@ fun QuranScreen(
     onAyahClick: (SurahMetadata, AyahItem) -> Unit,
     onToggleBookmark: (SurahMetadata, AyahItem) -> Unit,
     onDismissTafseerModal: () -> Unit,
-    onShowMessage: (String) -> Unit
+    onShowMessage: (String) -> Unit,
+    readingStyle: String = com.zaid.albayan.data.QuranPageImages.STYLE_TEXT
 ) {
     val context = LocalContext.current
     var showReciterDropdown by remember { mutableStateOf(false) }
     var showOnlyFavorites by remember { mutableStateOf(false) }
     var showFontSliderInReader by remember { mutableStateOf(false) }
+    var imagesFailed by remember(selectedReaderSurah.number, readingStyle) { mutableStateOf(false) }
+    val imageMode = readingStyle == com.zaid.albayan.data.QuranPageImages.STYLE_IMAGES && !imagesFailed && readerAyahs.any { it.page > 0 }
 
     val favoriteSurahIds = remember(favoriteSurahs) {
         favoriteSurahs.map { it.surahId }.toSet()
@@ -461,7 +464,7 @@ fun QuranScreen(
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(
+                    if (!imageMode) IconButton(
                         onClick = { showFontSliderInReader = !showFontSliderInReader },
                         modifier = Modifier.testTag("reader_font_size_toggle")
                     ) {
@@ -473,7 +476,7 @@ fun QuranScreen(
                     }
                 }
 
-                AnimatedVisibility(visible = showFontSliderInReader) {
+                AnimatedVisibility(visible = showFontSliderInReader && !imageMode) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -553,6 +556,16 @@ fun QuranScreen(
                     ) {
                         CircularProgressIndicator(color = Emerald600)
                     }
+                } else if (imageMode) {
+                    com.zaid.albayan.ui.components.QuranPageImageReader(
+                        surah = selectedReaderSurah,
+                        ayahs = readerAyahs,
+                        onAyahClick = onAyahClick,
+                        onFirstImageFailed = {
+                            imagesFailed = true
+                            onShowMessage("تعذر تحميل صور المصحف، عُرض النص بدلاً منها.")
+                        }
+                    )
                 } else {
                     LazyColumn(
                         modifier = Modifier

@@ -10,6 +10,11 @@ import com.zaid.albayan.data.AudioTrack
 import com.zaid.albayan.data.AyahItem
 import com.zaid.albayan.data.IslamicConstants
 import com.zaid.albayan.data.PrayerScheduleState
+import com.zaid.albayan.notify.NotifPrefs
+import com.zaid.albayan.notify.ReminderNotifications
+import com.zaid.albayan.notify.ReminderPrefs
+import com.zaid.albayan.update.UpdateChecker
+import com.zaid.albayan.update.UpdateInfo
 import com.zaid.albayan.data.PrayerTimeEntry
 import com.zaid.albayan.data.ProductivitySubTab
 import com.zaid.albayan.data.QuranSubMode
@@ -144,8 +149,38 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     private val _statusBannerMessage = MutableStateFlow<String?>(null)
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
 
+    private val _notifPrefs = MutableStateFlow(ReminderPrefs.load(application))
+    val notifPrefs: StateFlow<NotifPrefs> = _notifPrefs.asStateFlow()
+
+    fun setNotifPrefs(prefs: NotifPrefs) {
+        _notifPrefs.value = prefs
+        ReminderPrefs.save(getApplication(), prefs)
+        ReminderNotifications.rescheduleAll(getApplication())
+        if (!prefs.master || !prefs.playback) {
+            com.zaid.albayan.service.MediaNotificationHelper.cancelNotification(getApplication())
+        }
+    }
+
+    private val _availableUpdate = MutableStateFlow<UpdateInfo?>(null)
+    val availableUpdate: StateFlow<UpdateInfo?> = _availableUpdate.asStateFlow()
+    private var updateCheckedThisLaunch = false
+
+    /** Checks update.json. [manual] = from Settings: always runs and reports "up to date". */
+    fun checkForUpdate(manual: Boolean = false) {
+        if (!manual && updateCheckedThisLaunch) return
+        updateCheckedThisLaunch = true
+        viewModelScope.launch {
+            val info = UpdateChecker.check(getApplication())
+            _availableUpdate.value = info
+            if (manual && info == null) _statusBannerMessage.value = "أنت تستخدم أحدث إصدار"
+        }
+    }
+
+    fun dismissUpdate() { _availableUpdate.value = null }
+
     init {
         AudioPlaybackController.attachContext(application)
+        ReminderNotifications.rescheduleAll(application)
         loadReciters()
         loadSurahText(1)
         refreshPrayerTimings()
@@ -361,6 +396,12 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setReadingStyle(style: String) {
+        viewModelScope.launch {
+            repository.setReadingStyle(style)
+        }
+    }
+
     fun setCalculationMethod(methodId: Int) {
         viewModelScope.launch {
             repository.setCalcMethod(methodId)
@@ -371,6 +412,7 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     fun setNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             repository.setNotificationsEnabled(enabled)
+            setNotifPrefs(_notifPrefs.value.copy(master = enabled))
         }
     }
 
@@ -416,6 +458,8 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             }
             recalculateNextPrayerCountdown()
             val sched = _prayerSchedule.value
+            ReminderPrefs.saveTimings(getApplication(), result.timings.map { "${it.key}|${it.nameAr}|${it.time24}" })
+            ReminderNotifications.rescheduleAll(getApplication())
             com.zaid.albayan.widget.AlBayanWidgetProvider.syncWidgetData(
                 context = getApplication(),
                 nextPrayerText = "الصلاة القادمة: ${sched.nextPrayerNameAr}",

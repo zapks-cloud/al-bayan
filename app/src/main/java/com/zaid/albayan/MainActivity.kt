@@ -51,8 +51,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -62,9 +64,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.zaid.albayan.notify.AppPermissions
+import com.zaid.albayan.ui.components.UpdateSheet
+import com.zaid.albayan.ui.screens.PermissionsOnboardingScreen
+import com.zaid.albayan.update.UpdateChecker
 import com.zaid.albayan.data.AppTab
 import com.zaid.albayan.data.IslamicConstants
 import com.zaid.albayan.service.AudioPlaybackController
+import com.zaid.albayan.ui.components.AlBayanStartSplash
 import com.zaid.albayan.ui.components.FullScreenPlayerOverlay
 import com.zaid.albayan.ui.components.MiniPlayerBar
 import com.zaid.albayan.ui.screens.DashboardScreen
@@ -76,6 +83,7 @@ import com.zaid.albayan.ui.theme.Emerald600
 import com.zaid.albayan.ui.theme.IslamicGeometricBackground
 import com.zaid.albayan.ui.theme.MyApplicationTheme
 import com.zaid.albayan.viewmodel.AlBayanViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -86,10 +94,46 @@ class MainActivity : ComponentActivity() {
             val vm: AlBayanViewModel = viewModel()
             val settings by vm.userSettings.collectAsStateWithLifecycle()
 
+            val ctx = LocalContext.current
+            var showStartSplash by remember { mutableStateOf(true) }
+            var showOnboarding by remember { mutableStateOf(AppPermissions.shouldShowOnboarding(ctx)) }
+            val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                delay(1300)
+                showStartSplash = false
+            }
+
             MyApplicationTheme(darkTheme = settings.isDarkMode) {
                 IslamicGeometricBackground(isDark = settings.isDarkMode) {
                     AlBayanAppContent(vm = vm)
                 }
+                if (showOnboarding) {
+                    PermissionsOnboardingScreen(onDone = {
+                        AppPermissions.markHandled(ctx)
+                        showOnboarding = false
+                    })
+                }
+                // Update check runs once the main screen is in view (after splash and permissions page).
+                LaunchedEffect(showStartSplash, showOnboarding) {
+                    if (!showStartSplash && !showOnboarding) vm.checkForUpdate()
+                }
+                availableUpdate?.let { info ->
+                    if (!showStartSplash && !showOnboarding) {
+                        UpdateSheet(
+                            info = info,
+                            onUpdate = {
+                                vm.dismissUpdate()
+                                try {
+                                    ctx.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.releaseUrl))
+                                    )
+                                } catch (_: Exception) {}
+                            },
+                            onLater = { vm.dismissUpdate() }
+                        )
+                    }
+                }
+                AlBayanStartSplash(visible = showStartSplash)
             }
         }
     }
@@ -373,6 +417,7 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             onAyahClick = { surah, ayah -> vm.openAyahTafseer(surah, ayah) },
                             onToggleBookmark = { surah, ayah -> vm.toggleBookmark(surah, ayah) },
                             onDismissTafseerModal = { vm.dismissTafseerModal() },
+                            readingStyle = settings.readingStyle,
                             onShowMessage = { vm.showStatusMessage(it) }
                         )
                     }
@@ -441,7 +486,15 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                                 }
                             },
                             onRestoreDirectJson = { vm.restoreFromBackupJson(it) },
-                            onFactoryReset = { vm.factoryReset() }
+                            onFactoryReset = { vm.factoryReset() },
+                            readingStyle = settings.readingStyle,
+                            onReadingStyleChange = { vm.setReadingStyle(it) },
+                            notifPrefs = vm.notifPrefs.collectAsStateWithLifecycle().value,
+                            onNotifPrefsChange = { vm.setNotifPrefs(it) },
+                            onCheckUpdate = { vm.checkForUpdate(manual = true) },
+                            versionName = try {
+                                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
+                            } catch (_: Exception) { "" }
                         )
                     }
                 }

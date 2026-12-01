@@ -79,7 +79,8 @@ class IslamicRemoteDataSource {
                         AyahItem(
                             numberInSurah = item.optInt("numberInSurah", i + 1),
                             globalNumber = item.optInt("number", i + 1),
-                            text = item.optString("text", "")
+                            text = item.optString("text", ""),
+                            page = item.optInt("page", 0)
                         )
                     )
                 }

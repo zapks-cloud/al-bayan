@@ -32,7 +32,8 @@ enum class RepeatMode {
 data class AyahItem(
     val numberInSurah: Int,
     val globalNumber: Int,
-    val text: String
+    val text: String,
+    val page: Int = 0
 )
 
 data class PrayerTimeEntry(

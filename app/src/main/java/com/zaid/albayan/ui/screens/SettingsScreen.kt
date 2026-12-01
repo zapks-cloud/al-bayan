@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AlertDialog
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +49,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zaid.albayan.data.IslamicConstants
+import com.zaid.albayan.data.QuranPageImages
+import com.zaid.albayan.notify.NotifPrefs
+import androidx.compose.material3.FilterChip as NotifChip
 import com.zaid.albayan.data.repository.UserSettingsState
 import com.zaid.albayan.ui.theme.AmiriFontFamily
 import com.zaid.albayan.ui.theme.Emerald600
@@ -63,7 +68,13 @@ fun SettingsScreen(
     onExportJsonToFile: () -> Unit,
     onImportJsonFromFile: () -> Unit,
     onRestoreDirectJson: (String) -> Unit,
-    onFactoryReset: () -> Unit
+    onFactoryReset: () -> Unit,
+    readingStyle: String,
+    onReadingStyleChange: (String) -> Unit,
+    notifPrefs: NotifPrefs,
+    onNotifPrefsChange: (NotifPrefs) -> Unit,
+    onCheckUpdate: () -> Unit,
+    versionName: String
 ) {
     var showFactoryResetDialog by remember { mutableStateOf(false) }
     var showPasteJsonDialog by remember { mutableStateOf(false) }
@@ -180,7 +191,125 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Prayer Calculation Method Selection
+        // 3. Quran Reading Style (Text or Page Images)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.MenuBook, contentDescription = null, tint = Emerald600)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "نمط قراءة المصحف",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(
+                            selected = readingStyle == QuranPageImages.STYLE_TEXT,
+                            onClick = { onReadingStyleChange(QuranPageImages.STYLE_TEXT) },
+                            label = { Text("نص (خط أميري)") },
+                            modifier = Modifier.testTag("reading_style_text")
+                        )
+                        FilterChip(
+                            selected = readingStyle == QuranPageImages.STYLE_IMAGES,
+                            onClick = { onReadingStyleChange(QuranPageImages.STYLE_IMAGES) },
+                            label = { Text("صور الصفحات") },
+                            modifier = Modifier.testTag("reading_style_images")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "صور الصفحات تُحمَّل من الإنترنت عند الحاجة فقط، وعند انقطاع الاتصال يعود العرض إلى النص تلقائياً. الصور من مشروع quran-image لصاحبه agusibrahim:\n${QuranPageImages.REPO_URL}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // 3b. Notifications: one switch per type
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Notifications, contentDescription = null, tint = Emerald600)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("الإشعارات", style = MaterialTheme.typography.titleMedium)
+                    }
+                    @Composable
+                    fun SwitchRow(label: String, sub: String, on: Boolean, tag: String, enabled: Boolean = true, set: (Boolean) -> Unit) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.bodyLarge)
+                                Text(sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = on, onCheckedChange = set, enabled = enabled, modifier = Modifier.testTag(tag))
+                        }
+                    }
+                    SwitchRow("إشعار التلاوة", "أزرار تشغيل/إيقاف/التالي/السابق على شاشة القفل", notifPrefs.playback, "notif_playback", notifPrefs.master) {
+                        onNotifPrefsChange(notifPrefs.copy(playback = it))
+                    }
+                    SwitchRow("تنبيه الصلاة", "قبل دخول وقت كل صلاة", notifPrefs.prayer, "notif_prayer", notifPrefs.master) {
+                        onNotifPrefsChange(notifPrefs.copy(prayer = it))
+                    }
+                    if (notifPrefs.prayer && notifPrefs.master) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0, 5, 10, 15, 30).forEach { m ->
+                                NotifChip(
+                                    selected = notifPrefs.prayerMinutesBefore == m,
+                                    onClick = { onNotifPrefsChange(notifPrefs.copy(prayerMinutesBefore = m)) },
+                                    label = { Text(if (m == 0) "عند الأذان" else "$m د") }
+                                )
+                            }
+                        }
+                    }
+                    SwitchRow("حديث اليوم", "حديث نبوي كل صباح في الثامنة", notifPrefs.hadith, "notif_hadith", notifPrefs.master) {
+                        onNotifPrefsChange(notifPrefs.copy(hadith = it))
+                    }
+                    SwitchRow("صوت الإشعار", "الصوت الافتراضي للهاتف، وإلا فالتنبيه صامت. لا موسيقى.", notifPrefs.sound, "notif_sound", notifPrefs.master) {
+                        onNotifPrefsChange(notifPrefs.copy(sound = it))
+                    }
+                }
+            }
+        }
+
+        // 3c. App update
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("تحديث التطبيق", style = MaterialTheme.typography.titleMedium)
+                    Text("الإصدار الحالي: $versionName", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(
+                        onClick = onCheckUpdate,
+                        colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
+                        modifier = Modifier.fillMaxWidth().testTag("check_update_button")
+                    ) { Text("التحقق من وجود تحديث") }
+                }
+            }
+        }
+
+        // 4. Prayer Calculation Method Selection
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -229,7 +358,7 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Data Backup & Restore (JSON) + Factory Reset
+        // 5. Data Backup & Restore (JSON) + Factory Reset
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),

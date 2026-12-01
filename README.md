@@ -98,6 +98,10 @@
 | **Quranic Surah Text (Uthmani)** | AlQuran Cloud API | `https://api.alquran.cloud/v1/surah/{id}` |
 | **Verse Tafseer (Al-Muyassar)** | AlQuran Cloud API | `https://api.alquran.cloud/v1/ayah/{id}:{ayah}/editions/ar.muyassar` |
 | **Prayer Times & Hijri Calendar** | AlAdhan API v1 | `https://api.aladhan.com/v1/timings?latitude={lat}&longitude={lng}&method={id}` |
+| **App update check** | This repository | `https://raw.githubusercontent.com/zapks-cloud/al-bayan/main/update.json` |
+| **Quran Page Images (opt-in)** | [agusibrahim/quran-image](https://github.com/agusibrahim/quran-image) via jsDelivr CDN | `https://cdn.jsdelivr.net/gh/agusibrahim/quran-image@df1ca93/md/{001..604}.png` (+ `map.json`) |
+
+> **Quran page images** are an opt-in reading style (Settings → "نمط قراءة المصحف"). They are fetched on demand from the jsDelivr CDN, pinned to commit `df1ca931ca6e83f8ff6b2d3a9308406e11994d00` of the quran-image project, and are never bundled in the app or this repository. Attribution: agusibrahim/quran-image.
 
 > **Resilient Offline Fallback**: All remote data sources include graceful fallbacks (default reciters, core Surah verses, and Makkah coordinates `21.4225, 39.8262`) so the app remains responsive even when offline or when location permissions are declined.
 
