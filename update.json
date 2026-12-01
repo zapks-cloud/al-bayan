@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
-  "releaseUrl": "https://github.com/zapks-cloud/al-bayan/releases/tag/v1.2.0",
-  "apkUrl": "https://github.com/zapks-cloud/al-bayan/releases/download/v1.2.0/al-bayan-1.2.0.apk",
-  "notes": "إصلاحات حرجة: المصحف لا يعرض سورة خاطئة عند فشل التحميل، العد التنازلي يتبع توقيت المدينة المختارة، طرق حساب للمغرب وغيره، تعديل التاريخ الهجري، وإصلاحات تخطيط."
+  "versionCode": 4,
+  "versionName": "1.2.1",
+  "releaseUrl": "https://github.com/zapks-cloud/al-bayan/releases/tag/v1.2.1",
+  "apkUrl": "https://github.com/zapks-cloud/al-bayan/releases/download/v1.2.1/al-bayan-1.2.1.apk",
+  "notes": "فحص التحديثات يتجاوز الآن ذاكرة CDN المؤقتة فتظهر التحديثات الجديدة فورًا."
 }

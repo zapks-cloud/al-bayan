@@ -12,7 +12,8 @@ data class UpdateInfo(
     val versionCode: Int,
     val versionName: String,
     val notes: String,
-    val releaseUrl: String
+    val releaseUrl: String,
+    val apkUrl: String = ""
 )
 
 /** Reads update.json from the project repository and compares versionCode with the installed app. */
@@ -31,7 +32,8 @@ object UpdateChecker {
             versionCode = o.getInt("versionCode"),
             versionName = o.optString("versionName", ""),
             notes = o.optString("notes", ""),
-            releaseUrl = o.optString("releaseUrl", RELEASES_URL).ifBlank { RELEASES_URL }
+            releaseUrl = o.optString("releaseUrl", RELEASES_URL).ifBlank { RELEASES_URL },
+            apkUrl = o.optString("apkUrl", "")
         )
     }
 
@@ -46,7 +48,9 @@ object UpdateChecker {
     /** The newer release, or null when up to date or when the check fails (offline, rate limit). */
     suspend fun check(context: Context): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
-            val req = Request.Builder().url(MANIFEST_URL).header("Cache-Control", "no-cache").build()
+            // GitHub's raw CDN caches each URL for up to 5 minutes; a unique query string busts it.
+            val url = "$MANIFEST_URL?ts=${System.currentTimeMillis()}"
+            val req = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
             client.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return@withContext null
                 val info = parse(r.body?.string() ?: return@withContext null)

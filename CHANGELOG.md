@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-01
+### Fixed
+- Update check: the raw.githubusercontent.com CDN can serve a cached update.json for up to 5 minutes after a release; the app now cache-busts the manifest URL so a fresh release is seen immediately.
+- The update sheet now downloads the APK inside the app with a progress bar and launches the system installer (new permission: REQUEST_INSTALL_PACKAGES). On download failure it falls back to the release page in the browser.
+
 ## [1.2.0] - 2026-12-01
 ### Fixed
 - Quran reader: a failed or slow surah load no longer shows placeholder verses of another surah; loads are cancelled on switch, validated (surah number + ayah count), retried once, and show an Arabic error with a retry button. The basmala is no longer duplicated on ayah 1. Ayah end markers use Arabic-Indic digits.

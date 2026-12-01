@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
             var showStartSplash by remember { mutableStateOf(true) }
             var showOnboarding by remember { mutableStateOf(AppPermissions.shouldShowOnboarding(ctx)) }
             val availableUpdate by vm.availableUpdate.collectAsStateWithLifecycle()
+            val apkDownloadPct by vm.apkDownloadPct.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) {
                 delay(1300)
                 showStartSplash = false
@@ -121,14 +122,8 @@ class MainActivity : ComponentActivity() {
                     if (!showStartSplash && !showOnboarding) {
                         UpdateSheet(
                             info = info,
-                            onUpdate = {
-                                vm.dismissUpdate()
-                                try {
-                                    ctx.startActivity(
-                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(info.releaseUrl))
-                                    )
-                                } catch (_: Exception) {}
-                            },
+                            downloadPct = apkDownloadPct,
+                            onUpdate = { vm.startApkDownload(info) },
                             onLater = { vm.dismissUpdate() }
                         )
                     }

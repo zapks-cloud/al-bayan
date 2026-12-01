@@ -13,6 +13,7 @@ import com.zaid.albayan.data.PrayerScheduleState
 import com.zaid.albayan.notify.NotifPrefs
 import com.zaid.albayan.notify.ReminderNotifications
 import com.zaid.albayan.notify.ReminderPrefs
+import com.zaid.albayan.update.ApkDownloader
 import com.zaid.albayan.update.UpdateChecker
 import com.zaid.albayan.update.UpdateInfo
 import com.zaid.albayan.data.PrayerTimeEntry
@@ -186,6 +187,37 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun dismissUpdate() { _availableUpdate.value = null }
+
+    /** null = idle, 0..100 = downloading percent (-1 unknown size), Int.MIN_VALUE = failed. */
+    private val _apkDownloadPct = MutableStateFlow<Int?>(null)
+    val apkDownloadPct: StateFlow<Int?> = _apkDownloadPct.asStateFlow()
+
+    /** Downloads the release APK in-app, then launches the system installer. Falls back to the browser on failure. */
+    fun startApkDownload(info: UpdateInfo) {
+        if (_apkDownloadPct.value != null) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            _apkDownloadPct.value = 0
+            val url = info.apkUrl.ifBlank {
+                "https://github.com/zapks-cloud/al-bayan/releases/download/v${info.versionName}/al-bayan-${info.versionName}.apk"
+            }
+            val file = ApkDownloader.download(app, url, info.versionName) { p -> _apkDownloadPct.value = p }
+            _apkDownloadPct.value = null
+            if (file != null) {
+                dismissUpdate()
+                try {
+                    app.startActivity(ApkDownloader.installIntent(app, file))
+                } catch (_: Exception) {
+                    app.startActivity(ApkDownloader.browserIntent(info.releaseUrl))
+                }
+            } else {
+                _statusBannerMessage.value = "تعذر تنزيل الحزمة داخل التطبيق، سيُفتح المتصفح"
+                kotlinx.coroutines.delay(1400)
+                dismissUpdate()
+                try { app.startActivity(ApkDownloader.browserIntent(info.releaseUrl)) } catch (_: Exception) {}
+            }
+        }
+    }
 
     init {
         AudioPlaybackController.attachContext(application)

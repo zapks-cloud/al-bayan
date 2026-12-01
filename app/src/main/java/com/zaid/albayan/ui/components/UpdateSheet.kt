@@ -28,7 +28,7 @@ import com.zaid.albayan.update.UpdateInfo
 /** Bottom sheet shown when a newer release exists. "تحديث" opens the GitHub release page. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpdateSheet(info: UpdateInfo, onUpdate: () -> Unit, onLater: () -> Unit) {
+fun UpdateSheet(info: UpdateInfo, downloadPct: Int?, onUpdate: () -> Unit, onLater: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onLater) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp).testTag("update_sheet"),
@@ -41,14 +41,28 @@ fun UpdateSheet(info: UpdateInfo, onUpdate: () -> Unit, onLater: () -> Unit) {
             if (info.notes.isNotBlank()) {
                 Text(info.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (downloadPct != null) {
+                Spacer(Modifier.height(6.dp))
+                if (downloadPct >= 0) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { downloadPct / 100f },
+                        modifier = Modifier.fillMaxWidth().testTag("update_download_progress")
+                    )
+                    Text("جارِ تنزيل التحديث… $downloadPct%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().testTag("update_download_progress"))
+                    Text("جارِ تنزيل التحديث…", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = onLater, modifier = Modifier.weight(1f).testTag("update_later")) { Text("لاحقاً") }
+                OutlinedButton(onClick = onLater, enabled = downloadPct == null, modifier = Modifier.weight(1f).testTag("update_later")) { Text("لاحقاً") }
                 Button(
                     onClick = onUpdate,
+                    enabled = downloadPct == null,
                     colors = ButtonDefaults.buttonColors(containerColor = Emerald600),
                     modifier = Modifier.weight(1f).testTag("update_now")
-                ) { Text("تحديث") }
+                ) { Text(if (downloadPct != null) "جارِ التنزيل" else "تحديث") }
             }
         }
     }
