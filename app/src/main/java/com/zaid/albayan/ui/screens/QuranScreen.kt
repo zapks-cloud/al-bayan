@@ -121,16 +121,12 @@ fun QuranScreen(
     onToggleBookmark: (SurahMetadata, AyahItem) -> Unit,
     onDismissTafseerModal: () -> Unit,
     onShowMessage: (String) -> Unit,
-    readingStyle: String = com.zaid.albayan.data.QuranPageImages.STYLE_TEXT,
     scrollToAyah: Int? = null,
     onScrollHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showReciterDropdown by remember { mutableStateOf(false) }
     var showOnlyFavorites by remember { mutableStateOf(false) }
-    var showFontSliderInReader by remember { mutableStateOf(false) }
-    var imagesFailed by remember(selectedReaderSurah.number, readingStyle) { mutableStateOf(false) }
-    val imageMode = readingStyle == com.zaid.albayan.data.QuranPageImages.STYLE_IMAGES && !imagesFailed && readerAyahs.any { it.page > 0 }
 
     val favoriteSurahIds = remember(favoriteSurahs) {
         favoriteSurahs.map { it.surahId }.toSet()
@@ -468,45 +464,6 @@ fun QuranScreen(
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    if (!imageMode) IconButton(
-                        onClick = { showFontSliderInReader = !showFontSliderInReader },
-                        modifier = Modifier.testTag("reader_font_size_toggle")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FormatSize,
-                            contentDescription = "حجم الخط",
-                            tint = Emerald600
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = showFontSliderInReader && !imageMode) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "حجم الخط: ${quranFontSizeSp}sp",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Slider(
-                                value = quranFontSizeSp.toFloat(),
-                                onValueChange = { onFontSizeChange(it.toInt()) },
-                                valueRange = 18f..48f,
-                                modifier = Modifier.weight(1f).testTag("reader_font_slider")
-                            )
-                        }
-                    }
                 }
 
                 // Surah Ornamental Header Banner
@@ -579,16 +536,6 @@ fun QuranScreen(
                             ) { Text("إعادة المحاولة") }
                         }
                     }
-                } else if (imageMode) {
-                    com.zaid.albayan.ui.components.QuranPageImageReader(
-                        surah = selectedReaderSurah,
-                        ayahs = readerAyahs,
-                        onAyahClick = onAyahClick,
-                        onFirstImageFailed = {
-                            imagesFailed = true
-                            onShowMessage("تعذر تحميل صور المصحف، عُرض النص بدلاً منها.")
-                        }
-                    )
                 } else {
                     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
                     androidx.compose.runtime.LaunchedEffect(scrollToAyah, readerAyahs) {
@@ -627,67 +574,15 @@ fun QuranScreen(
                         }
 
                         items(readerAyahs, key = { it.numberInSurah }) { ayah ->
-                            val isBookmarked = bookmarkedKeys.contains("${selectedReaderSurah.number}:${ayah.numberInSurah}")
-                            Card(
+                            AsyncImage(
+                                model = com.zaid.albayan.data.QuranAyahImages.ayahUrl(selectedReaderSurah.number, ayah.numberInSurah),
+                                contentDescription = "سورة ${selectedReaderSurah.nameAr} الآية ${ayah.numberInSurah}",
+                                contentScale = ContentScale.FillWidth,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onAyahClick(selectedReaderSurah, ayah) }
-                                    .testTag("ayah_item_${ayah.numberInSurah}"),
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isBookmarked) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    }
-                                ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = MaterialTheme.colorScheme.surfaceVariant
-                                        ) {
-                                            Text(
-                                                text = "الآية ${ayah.numberInSurah}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        Row {
-                                            IconButton(
-                                                onClick = { onToggleBookmark(selectedReaderSurah, ayah) },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                                    contentDescription = "حفظ الآية",
-                                                    tint = if (isBookmarked) Emerald600 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Text(
-                                        text = "${ayah.text} ${com.zaid.albayan.data.QuranText.ayahMarker(ayah.numberInSurah)}",
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            fontFamily = AmiriFontFamily,
-                                            fontSize = quranFontSizeSp.sp,
-                                            lineHeight = (quranFontSizeSp + 18).sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                                    .testTag("ayah_item_${ayah.numberInSurah}")
+                            )
                         }
                     }
                 }
@@ -739,13 +634,14 @@ fun QuranScreen(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                     )
                 ) {
-                    Text(
-                        text = modal.ayah.text,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontFamily = AmiriFontFamily,
-                            lineHeight = 40.sp
-                        ),
-                        modifier = Modifier.padding(16.dp)
+                    AsyncImage(
+                        model = com.zaid.albayan.data.QuranAyahImages.ayahUrl(modal.surah.number, modal.ayah.numberInSurah),
+                        contentDescription = "سورة ${modal.surah.nameAr} الآية ${modal.ayah.numberInSurah}",
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                            .testTag("tafseer_ayah_image")
                     )
                 }
 

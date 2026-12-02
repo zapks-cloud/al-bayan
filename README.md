@@ -34,7 +34,7 @@
   - **Persistent Mini-Player & Full-Screen Overlay**: Docked mini-player bar across all tabs that expands into an immersive full-screen player with integrated Queue and Verse Reader panels.
 
 ### 3. 📖 Interactive Mushaf Reader & Tafseer Al-Muyassar
-- **Authentic Typography**: Bundled **Amiri** font for Quranic verses and Surah headers, paired with **Noto Naskh Arabic** for UI legibility.
+- **Authentic Typography**: Bundled **Amiri** font for Surah headers and Arabic display, paired with **Noto Naskh Arabic** for UI legibility. Quranic verses are displayed as per-ayah images.
 - **Customizable Reading Experience**: Real-time Arabic font size slider (`18sp` – `48sp`) with live preview.
 - **Ayah Action Sheet**: Tapping any verse opens a modal bottom sheet to:
   - Read **Tafseer Al-Muyassar** (`ar.muyassar`) fetched on demand.
@@ -99,9 +99,9 @@
 | **Verse Tafseer (Al-Muyassar)** | AlQuran Cloud API | `https://api.alquran.cloud/v1/ayah/{id}:{ayah}/editions/ar.muyassar` |
 | **Prayer Times & Hijri Calendar** | AlAdhan API v1 | `https://api.aladhan.com/v1/timings/{DD-MM-YYYY}?latitude={lat}&longitude={lng}&method={id}&timezonestring={IANA-zone}` |
 | **App update check** | This repository | `https://raw.githubusercontent.com/zapks-cloud/al-bayan/main/update.json` |
-| **Quran Page Images (opt-in)** | [agusibrahim/quran-image](https://github.com/agusibrahim/quran-image) via jsDelivr CDN | `https://cdn.jsdelivr.net/gh/agusibrahim/quran-image@df1ca93/md/{001..604}.png` (+ `map.json`) |
+| **Quran Ayah Images** | [thetruetruth/quran-verses-image](https://github.com/thetruetruth/quran-verses-image) (MIT) via jsDelivr CDN | `https://cdn.jsdelivr.net/gh/thetruetruth/quran-verses-image@1d5e514/images/verse/{surah}_{ayah}.png` |
 
-> **Quran page images** are an opt-in reading style (Settings → "نمط قراءة المصحف"). They are fetched on demand from the jsDelivr CDN, pinned to commit `df1ca931ca6e83f8ff6b2d3a9308406e11994d00` of the quran-image project, and are never bundled in the app or this repository. Attribution: agusibrahim/quran-image.
+> **Quran display** uses per-ayah images (one image per verse, each with its number in the ayah-end ornament), fetched on demand from the jsDelivr CDN, pinned to commit `1d5e514d32c6e823e2ca57ab727e6c481ae01d69` of the quran-verses-image project (MIT license). They are never bundled in the app or this repository. Attribution: thetruetruth/quran-verses-image. The full Uthmani Quran text is bundled in the app as the offline data layer for the reader, tafseer, search, bookmarks and copy/share.
 
 > **Resilient Offline Fallback**: All remote data sources include graceful fallbacks (default reciters, core Surah verses, and Makkah coordinates `21.4225, 39.8262`) so the app remains responsive even when offline or when location permissions are declined.
 

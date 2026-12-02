@@ -54,12 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zaid.albayan.data.CountryEntry
 import com.zaid.albayan.data.IslamicConstants
-import com.zaid.albayan.data.QuranPageImages
+import com.zaid.albayan.data.QuranAyahImages
 import com.zaid.albayan.data.WorldLocations
 import com.zaid.albayan.notify.NotifPrefs
 import androidx.compose.material3.FilterChip as NotifChip
 import com.zaid.albayan.data.repository.UserSettingsState
-import com.zaid.albayan.ui.theme.AmiriFontFamily
 import com.zaid.albayan.ui.theme.Emerald600
 
 @Composable
@@ -69,14 +68,11 @@ fun SettingsScreen(
     favoriteSurahsCount: Int,
     onToggleDarkMode: () -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
-    onFontSizeChange: (Int) -> Unit,
     onSelectCalcMethod: (Int) -> Unit,
     onExportJsonToFile: () -> Unit,
     onImportJsonFromFile: () -> Unit,
     onRestoreDirectJson: (String) -> Unit,
     onFactoryReset: () -> Unit,
-    readingStyle: String,
-    onReadingStyleChange: (String) -> Unit,
     notifPrefs: NotifPrefs,
     onNotifPrefsChange: (NotifPrefs) -> Unit,
     onCheckUpdate: () -> Unit,
@@ -166,44 +162,7 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Quran Font Size Adjustment with Live Preview
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.FormatSize, contentDescription = null, tint = Emerald600)
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "حجم خط المصحف الشريف: ${settings.quranFontSizeSp}sp",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    Slider(
-                        value = settings.quranFontSizeSp.toFloat(),
-                        onValueChange = { onFontSizeChange(it.toInt()) },
-                        valueRange = 18f..48f,
-                        modifier = Modifier.fillMaxWidth().testTag("settings_font_slider")
-                    )
-
-                    Text(
-                        text = "﴿ بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ﴾",
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = AmiriFontFamily,
-                            fontSize = settings.quranFontSizeSp.sp,
-                            lineHeight = (settings.quranFontSizeSp + 14).sp
-                        ),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
-        // 3. Quran Reading Style (Text or Page Images)
+        // 2. Mushaf reading: per-ayah images (the only reading mode)
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -215,32 +174,15 @@ fun SettingsScreen(
                         Icon(Icons.Default.MenuBook, contentDescription = null, tint = Emerald600)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "نمط قراءة المصحف",
+                            text = "قراءة المصحف",
                             style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(
-                            selected = readingStyle == QuranPageImages.STYLE_TEXT,
-                            onClick = { onReadingStyleChange(QuranPageImages.STYLE_TEXT) },
-                            label = { Text("نص (خط أميري)") },
-                            modifier = Modifier.testTag("reading_style_text")
-                        )
-                        FilterChip(
-                            selected = readingStyle == QuranPageImages.STYLE_IMAGES,
-                            onClick = { onReadingStyleChange(QuranPageImages.STYLE_IMAGES) },
-                            label = { Text("صور الصفحات") },
-                            modifier = Modifier.testTag("reading_style_images")
                         )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "صور الصفحات تُحمَّل من الإنترنت عند الحاجة فقط، وعند انقطاع الاتصال يعود العرض إلى النص تلقائياً. الصور من مشروع quran-image لصاحبه agusibrahim:\n${QuranPageImages.REPO_URL}",
+                        text = "يُعرض القرآن الكريم بصور الآيات، تُحمَّل من الإنترنت عند الحاجة فقط، ويعمل النص الكامل دون إنترنت للبحث والتفسير والحفظ. الصور من مشروع quran-verses-image (رخصة MIT):\n${QuranAyahImages.REPO_URL}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

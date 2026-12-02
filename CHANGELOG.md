@@ -2,6 +2,17 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-02
+### Added
+- Offline Quran text: the full Uthmani text (AlQuran Cloud quran-uthmani edition) is bundled in the app, so the reader, search, bookmarks and tafseer data work with no internet.
+- Quran reading is now displayed as per-ayah images (thetruetruth/quran-verses-image, MIT license, pinned to commit 1d5e514), each image carrying its ayah number in the end-of-ayah ornament; tapping an ayah opens its tafseer sheet, which also shows the ayah image.
+- Saved ayahs on the dashboard and the player follow-along card also render the ayah images.
+### Changed
+- The Amiri text reading mode was removed: the reader shows ayah images only. The Quran text stays inside the app as the data layer for tafseer, copy/share, bookmarks and search.
+- The reading-style and Quran font-size options were removed from Settings (a single display mode remains).
+### Removed
+- The Quran-PNG/quran-image page-image mode and its per-page tap-to-ayah map were dropped in favor of the per-ayah image display.
+
 ## [1.3.0] - 2026-12-01
 ### Fixed
 - Countdown root fix: the default location (Makkah) kept the DEVICE timezone, so a device on Morocco time counted down to Makkah's Fajr as a raw wall-clock difference (06:08:53 instead of ~4:09). All countdown math now runs in the location's timezone (extracted to a unit-tested `PrayerMath`), and the chosen location (label, coordinates, timezone) is persisted across launches.

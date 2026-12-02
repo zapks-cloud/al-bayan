@@ -457,14 +457,13 @@ fun FullScreenPlayerOverlay(
                 ) {
                     LazyColumn(modifier = Modifier.padding(16.dp)) {
                         items(readerAyahs, key = { it.numberInSurah }) { ayah ->
-                            Text(
-                                text = "${ayah.text} ﴿${ayah.numberInSurah}﴾",
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = AmiriFontFamily,
-                                    fontSize = quranFontSizeSp.sp,
-                                    lineHeight = (quranFontSizeSp + 14).sp
-                                ),
-                                modifier = Modifier.padding(vertical = 6.dp)
+                            coil.compose.AsyncImage(
+                                model = com.zaid.albayan.data.QuranAyahImages.ayahUrl(track.surahId, ayah.numberInSurah),
+                                contentDescription = "الآية ${ayah.numberInSurah}",
+                                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
                             )
                         }
                     }

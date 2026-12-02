@@ -14,8 +14,8 @@ android {
     applicationId = "com.zaid.albayan"
     minSdk = 24
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.3.0"
+    versionCode = 6
+    versionName = "1.4.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -111,6 +111,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  testImplementation("org.json:json:20240303") // pure-JVM org.json for QuranBundled.parse unit tests
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

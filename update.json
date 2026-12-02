@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "1.3.0",
-  "releaseUrl": "https://github.com/zapks-cloud/al-bayan/releases/tag/v1.3.0",
-  "apkUrl": "https://github.com/zapks-cloud/al-bayan/releases/download/v1.3.0/al-bayan-1.3.0.apk",
-  "notes": "إصلاح جذري للعدّ التنازلي والتاريخ الهجري بتوقيت الموقع، خيار بداية اليوم الهجري عند المغرب، اختيار الدولة ثم المدينة وتحديد GPS دقيق، تحسينات الصفحة الرئيسية."
+  "versionCode": 6,
+  "versionName": "1.4.0",
+  "releaseUrl": "https://github.com/zapks-cloud/al-bayan/releases/tag/v1.4.0",
+  "apkUrl": "https://github.com/zapks-cloud/al-bayan/releases/download/v1.4.0/al-bayan-1.4.0.apk",
+  "notes": "القرآن كاملاً دون إنترنت، وعرض المصحف بصور الآيات (مرقّمة في الصور نفسها) بدلاً من وضع النص، وصور الآيات في التفسير والمحفوظات والمتابعة مع الصوت."
 }

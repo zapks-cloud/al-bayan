@@ -369,14 +369,23 @@ class AlBayanViewModel(application: Application) : AndroidViewModel(application)
             _isReaderLoading.value = true
             _readerError.value = null
             if (_readerAyahs.value.size <= 7) _readerAyahs.value = emptyList()
-            val ayahs = remoteDataSource.fetchSurahAyahsStrict(surahId, meta.ayahCount)
-            if (ayahs != null) {
-                _readerAyahs.value = ayahs
-            } else if (surahId in listOf(1, 112, 113, 114)) {
-                _readerAyahs.value = IslamicConstants.getFallbackSurahAyahs(surahId)
+            // Offline first: the full Uthmani text is bundled in assets; the network
+            // (strict validated fetch) is only a fallback for a corrupt/missing asset.
+            val bundled = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.zaid.albayan.data.QuranBundled.surahAyahs(getApplication(), surahId, meta.ayahCount)
+            }
+            if (bundled != null) {
+                _readerAyahs.value = bundled
             } else {
-                _readerAyahs.value = emptyList()
-                _readerError.value = "تعذر تحميل السورة. تحقق من الاتصال بالإنترنت."
+                val ayahs = remoteDataSource.fetchSurahAyahsStrict(surahId, meta.ayahCount)
+                if (ayahs != null) {
+                    _readerAyahs.value = ayahs
+                } else if (surahId in listOf(1, 112, 113, 114)) {
+                    _readerAyahs.value = IslamicConstants.getFallbackSurahAyahs(surahId)
+                } else {
+                    _readerAyahs.value = emptyList()
+                    _readerError.value = "تعذر تحميل السورة. تحقق من الاتصال بالإنترنت."
+                }
             }
             _isReaderLoading.value = false
         }

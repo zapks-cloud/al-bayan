@@ -699,13 +699,11 @@ fun DashboardScreen(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text(
-                                        text = b.ayahText,
-                                        style = MaterialTheme.typography.bodyLarge.copy(
-                                            fontFamily = AmiriFontFamily
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                    coil.compose.AsyncImage(
+                                        model = com.zaid.albayan.data.QuranAyahImages.ayahUrl(b.surahId, b.ayahNumber),
+                                        contentDescription = "سورة ${b.surahNameAr} الآية ${b.ayahNumber}",
+                                        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+                                        modifier = Modifier.fillMaxWidth()
                                     )
                                 }
                                 IconButton(onClick = { onRemoveBookmark(b.id) }) {

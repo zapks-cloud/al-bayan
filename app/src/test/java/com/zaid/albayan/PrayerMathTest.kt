@@ -90,3 +90,28 @@ class PrayerMathTest {
         assertEquals(null, PrayerMath.compute(emptyList(), 0L, "Asia/Riyadh"))
     }
 }
+
+class QuranBundledTest {
+    @Test
+    fun parseAppliesSameCleaningAsOnlinePath() {
+        // Sample shaped like the bundled asset: [[surah, [[nInSurah, global, page, text], ...]], ...]
+        val json = """[[1,[[1,1,1,"﻿بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ"]]],[2,[[1,8,2,"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ الٓمٓ"]]],[9,[[1,1206,179,"بَرَٓاءَةٌ مِّنَ ٱللَّهِ وَرَسُولِهِۦٓ"]]]]"""
+        val map = com.zaid.albayan.data.QuranBundled.parse(json)
+        // Surah 1 ayah 1: basmala kept (part of the surah), BOM stripped
+        assertEquals("بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", map[1]!!.first().text)
+        // Surah 2 ayah 1: prepended basmala stripped, like the online path
+        assertEquals("الٓمٓ", map[2]!!.first().text)
+        assertEquals(8, map[2]!!.first().globalNumber)
+        assertEquals(2, map[2]!!.first().page)
+        // Surah 9: no basmala, text untouched
+        assertEquals("بَرَٓاءَةٌ مِّنَ ٱللَّهِ وَرَسُولِهِۦٓ", map[9]!!.first().text)
+    }
+
+    @Test
+    fun parseCoversAllSurahsFromSample() {
+        val json = """[[112,[[1,6222,604,"قُلْ هُوَ ٱللَّهُ أَحَدٌ"]]]]"""
+        val map = com.zaid.albayan.data.QuranBundled.parse(json)
+        assertEquals(1, map[112]!!.size)
+        assertEquals(604, map[112]!!.first().page)
+    }
+}

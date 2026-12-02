@@ -420,7 +420,6 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             onAyahClick = { surah, ayah -> vm.openAyahTafseer(surah, ayah) },
                             onToggleBookmark = { surah, ayah -> vm.toggleBookmark(surah, ayah) },
                             onDismissTafseerModal = { vm.dismissTafseerModal() },
-                            readingStyle = settings.readingStyle,
                             onShowMessage = { vm.showStatusMessage(it) },
                             scrollToAyah = pendingScrollAyah,
                             onScrollHandled = { vm.consumePendingScrollAyah() }
@@ -469,7 +468,6 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             favoriteSurahsCount = favoriteSurahs.size,
                             onToggleDarkMode = { vm.toggleDarkMode() },
                             onToggleNotifications = { vm.setNotificationsEnabled(it) },
-                            onFontSizeChange = { vm.setQuranFontSize(it) },
                             onSelectCalcMethod = { vm.setCalculationMethod(it) },
                             onExportJsonToFile = {
                                 scope.launch {
@@ -492,8 +490,6 @@ fun AlBayanAppContent(vm: AlBayanViewModel) {
                             },
                             onRestoreDirectJson = { vm.restoreFromBackupJson(it) },
                             onFactoryReset = { vm.factoryReset() },
-                            readingStyle = settings.readingStyle,
-                            onReadingStyleChange = { vm.setReadingStyle(it) },
                             notifPrefs = vm.notifPrefs.collectAsStateWithLifecycle().value,
                             onNotifPrefsChange = { vm.setNotifPrefs(it) },
                             onCheckUpdate = { vm.checkForUpdate(manual = true) },
